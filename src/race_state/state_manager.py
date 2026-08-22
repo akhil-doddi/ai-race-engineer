@@ -58,6 +58,7 @@ def _rivals_from_raw(raw: dict, our_position: int) -> list[RivalState]:
             num_pit_stops=item.get("num_pit_stops"),
             in_pits=bool(item.get("in_pits", False)),
             driver=item.get("driver"),
+            ers_percent=_opt_float(item.get("ers_percent")),
         ))
     # If the source only gave us gap_ahead / gap_behind, synthesise two rivals.
     if not rivals:
@@ -69,6 +70,7 @@ def _rivals_from_raw(raw: dict, our_position: int) -> list[RivalState]:
                 gap_to_us=-gap_a,
                 compound=raw.get("ahead_compound"),
                 tyre_age=raw.get("ahead_tyre_age"),
+                ers_percent=_opt_float(raw.get("ahead_ers_percent")),
             ))
         if gap_b > 0:
             rivals.append(RivalState(
@@ -76,6 +78,7 @@ def _rivals_from_raw(raw: dict, our_position: int) -> list[RivalState]:
                 gap_to_us=gap_b,
                 compound=raw.get("behind_compound"),
                 tyre_age=raw.get("behind_tyre_age"),
+                ers_percent=_opt_float(raw.get("behind_ers_percent")),
             ))
     return rivals
 
@@ -142,6 +145,7 @@ def build_race_state(raw: dict) -> RaceState:
             ers_deploy_mode=raw.get("ers_deploy_mode"),
             ers_harvested_j=_opt_float(raw.get("ers_harvested_j")),
             ers_deployed_j=_opt_float(raw.get("ers_deployed_j")),
+            ers_mguk_w=_opt_float(raw.get("ers_mguk_w")),
             pit_status=int(raw.get("pit_status", 0) or 0),
             num_pit_stops=int(raw.get("num_pit_stops", 0) or 0),
             fuel_mix=raw.get("fuel_mix"),

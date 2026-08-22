@@ -57,6 +57,7 @@ def _state_block(s: RaceState | dict) -> str:
         rival_txt = "; ".join(
             f"P{r.position} {r.compound or '?'} age {r.tyre_age if r.tyre_age is not None else '?'} "
             f"gap {r.gap_to_us:+.1f}s"
+            + (f" ERS {r.ers_percent:.0f}%" if r.ers_percent is not None else "")
             for r in rivals
         ) or "none"
         weather = f"{s.weather.condition}" + (

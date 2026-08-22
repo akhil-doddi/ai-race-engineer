@@ -44,7 +44,9 @@ import threading
 import time
 
 from config.settings import UDP_HOST, UDP_PORT, TOTAL_LAPS, BASE_LAP_TIME
-from src.models.constants import ERS_CAPACITY_J, TYRE_COMPOUND_MAP, WEATHER_MAP
+from src.models.constants import (
+    ERS_CAPACITY_J, TYRE_COMPOUND_MAP, WEATHER_MAP, UDP_CAR_STATUS_FMT,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -97,10 +99,9 @@ LAP_DATA_SIZE = struct.calcsize(LAP_DATA_FMT)   # 57 bytes
 CAR_TELEMETRY_FMT  = "<HfffBbHBBHHHHHBBBBBBBBHffffBBBB"
 CAR_TELEMETRY_SIZE = struct.calcsize(CAR_TELEMETRY_FMT)   # 60 bytes
 
-# CarStatusData: 51 bytes per car.
-# Contains fuel, tyre compound, tyre age.
-CAR_STATUS_FMT  = "<BBBBBfffHHBBHBBBbHHfBfffB"
-CAR_STATUS_SIZE = struct.calcsize(CAR_STATUS_FMT)   # 51 bytes
+# CarStatusData: F1 24 — ICE/MGU-K power are floats (W), then ERS store (J).
+CAR_STATUS_FMT  = UDP_CAR_STATUS_FMT
+CAR_STATUS_SIZE = struct.calcsize(CAR_STATUS_FMT)
 
 # CarDamageData: 38 bytes per car.
 # Contains tyre wear (%) for all 4 corners.
@@ -171,6 +172,8 @@ class UDPTelemetryListener:
             "ers_deploy_mode": None,
             "ers_harvested_j": None,
             "ers_deployed_j": None,
+            "ers_mguk_w":     None,
+            "fuel_mix":       None,
             "drs_allowed":    False,
             "wear_fl":        0.0,
             "wear_fr":        0.0,
@@ -418,6 +421,7 @@ class UDPTelemetryListener:
                     "last_lap_seconds": (last_ms / 1000.0) if last_ms else None,
                     "num_pit_stops": n_pits,
                     "in_pits": pit_st != 0,
+                    "ers_percent": cached.get("ers_percent"),
                 })
             self._cars[idx] = {
                 **cached,
@@ -535,11 +539,13 @@ class UDPTelemetryListener:
         # 18=enginePowerMGUK, 19=ersStoreEnergy, 20=ersDeployMode,
         # 21=ersHarvestedThisLapMGUK, 22=ersHarvestedThisLapMGUH,
         # 23=ersDeployedThisLap, 24=networkPaused
+        fuel_mix             = int(s[2]) if len(s) > 2 else None
         fuel_in_tank         = s[5]
         fuel_remaining_laps  = s[7]
         visual_tyre_compound = s[14]
         tyre_age_laps        = s[15]
         drs_allowed          = bool(s[11]) if len(s) > 11 else False
+        ers_mguk_w           = s[18] if len(s) > 18 else None
         ers_store            = s[19] if len(s) > 19 else None
         ers_mode             = s[20] if len(s) > 20 else None
         harvested_mguk       = s[21] if len(s) > 21 else None
@@ -558,7 +564,7 @@ class UDPTelemetryListener:
         if harvested_mguk is not None or harvested_mguh is not None:
             harvested_j = float(harvested_mguk or 0) + float(harvested_mguh or 0)
 
-        # Parse every car's status so rivals have compound + age.
+        # Parse every car's status so rivals have compound, age, and ERS store.
         array_offset = HEADER_SIZE
         for i in range(22):
             off = array_offset + i * CAR_STATUS_SIZE
@@ -570,10 +576,17 @@ class UDPTelemetryListener:
                 continue
             vis = cs[14]
             age = cs[15]
+            store = cs[19] if len(cs) > 19 else None
+            rival_pct = None
+            if store is not None and store >= 0:
+                rival_pct = round(
+                    min(100.0, max(0.0, float(store) / ERS_CAPACITY_J * 100.0)), 1
+                )
             self._cars[i] = {
                 **self._cars.get(i, {}),
                 "compound": TYRE_COMPOUND_MAP.get(vis, "Unknown"),
                 "tyre_age": int(age),
+                "ers_percent": rival_pct,
             }
 
         with self._lock:
@@ -582,10 +595,12 @@ class UDPTelemetryListener:
             self.data["tire_compound"] = compound_name
             self.data["tire_age_laps"] = int(tyre_age_laps)
             self.data["drs_allowed"]   = drs_allowed
+            self.data["fuel_mix"]      = fuel_mix
             self.data["ers_percent"]   = ers_pct
             self.data["ers_deploy_mode"] = ers_mode
             self.data["ers_harvested_j"] = harvested_j
             self.data["ers_deployed_j"] = float(deployed_j) if deployed_j is not None else None
+            self.data["ers_mguk_w"]    = float(ers_mguk_w) if ers_mguk_w is not None else None
 
     def _parse_car_damage(self, data: bytes, player_idx: int):
         """

@@ -90,6 +90,9 @@ class TelemetrySimulator:
             "raining":          False,
             "ers_percent":      70.0,
             "ers_deploy_mode":  1,   # medium
+            "ers_harvested_j":  80_000.0,
+            "ers_deployed_j":   60_000.0,
+            "ers_mguk_w":       40_000.0,
         }
 
     # -----------------------------------------------------------------------
@@ -253,18 +256,33 @@ class TelemetrySimulator:
             if self.data["track_status"] == "safety_car":
                 store = min(100.0, store + 10.0)
                 self.data["ers_deploy_mode"] = 0
+                self.data["ers_harvested_j"] = 220_000.0
+                self.data["ers_deployed_j"] = 20_000.0
+                self.data["ers_mguk_w"] = 0.0
             elif self.data["laps_remaining"] <= 2:
                 store = max(0.0, store - 35.0)
                 self.data["ers_deploy_mode"] = 3
+                self.data["ers_harvested_j"] = 40_000.0
+                self.data["ers_deployed_j"] = 450_000.0
+                self.data["ers_mguk_w"] = 120_000.0
             elif self.data["gap_ahead"] < 1.0:
                 store = max(0.0, store - 22.0)
                 self.data["ers_deploy_mode"] = 3
+                self.data["ers_harvested_j"] = 50_000.0
+                self.data["ers_deployed_j"] = 380_000.0
+                self.data["ers_mguk_w"] = 120_000.0
             elif self.data["gap_behind"] < 0.8:
                 store = max(0.0, store - 14.0)
                 self.data["ers_deploy_mode"] = 2
+                self.data["ers_harvested_j"] = 60_000.0
+                self.data["ers_deployed_j"] = 240_000.0
+                self.data["ers_mguk_w"] = 80_000.0
             else:
                 store = min(100.0, store + 4.0)
                 self.data["ers_deploy_mode"] = 1
+                self.data["ers_harvested_j"] = 180_000.0
+                self.data["ers_deployed_j"] = 50_000.0
+                self.data["ers_mguk_w"] = 40_000.0
             self.data["ers_percent"] = round(store, 1)
 
             time.sleep(5)
@@ -296,6 +314,7 @@ class TelemetrySimulator:
                 "gap_to_us": -abs(snap["gap_ahead"]),
                 "compound": snap.get("tire_compound"),
                 "tyre_age": max(0, snap.get("tire_age_laps", 0) + 3),
+                "ers_percent": min(100.0, float(snap.get("ers_percent") or 70.0) + 8.0),
             })
         if snap.get("gap_behind", 0) > 0:
             rivals.append({
@@ -303,6 +322,7 @@ class TelemetrySimulator:
                 "gap_to_us": abs(snap["gap_behind"]),
                 "compound": snap.get("tire_compound"),
                 "tyre_age": max(0, snap.get("tire_age_laps", 0) - 2),
+                "ers_percent": max(0.0, float(snap.get("ers_percent") or 70.0) - 10.0),
             })
         snap["rivals"] = rivals
         return snap

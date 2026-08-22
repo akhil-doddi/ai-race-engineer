@@ -50,6 +50,9 @@ class ErsAdvice:
     rationale: str
     store_pct: float
     radio_line: str = ""
+    current_udp_mode: int | None = None
+    trend: str = "unknown"          # charging / draining / mixed / unknown
+    already_in_mode: bool = False
 
 
 @dataclass

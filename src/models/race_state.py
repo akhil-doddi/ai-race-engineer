@@ -52,6 +52,7 @@ class CarState:
     ers_deploy_mode: int | None = None
     ers_harvested_j: float | None = None
     ers_deployed_j: float | None = None
+    ers_mguk_w: float | None = None   # instant MGU-K power, watts. FastF1: None
     pit_status: int = 0          # 0=none, 1=pitting, 2=in pit area
     num_pit_stops: int = 0
     fuel_mix: int | None = None
@@ -107,6 +108,7 @@ class RivalState:
     num_pit_stops: int | None = None
     in_pits: bool = False
     driver: str | None = None
+    ers_percent: float | None = None  # UDP CarStatus for that car. FastF1: None
 
     @property
     def is_ahead(self) -> bool:
@@ -247,6 +249,8 @@ class RaceState:
             "ers_deploy_mode": self.car.ers_deploy_mode,
             "ers_harvested_j": self.car.ers_harvested_j,
             "ers_deployed_j": self.car.ers_deployed_j,
+            "ers_mguk_w": self.car.ers_mguk_w,
+            "fuel_mix": self.car.fuel_mix,
             "weather": self.weather.condition,
             "track_temp": self.weather.track_temp,
             "raining": self.weather.raining,

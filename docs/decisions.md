@@ -236,5 +236,10 @@ Understanding the reasoning helps future contributors maintain the system's inte
 
 **Priority:** SC harvest (charge for the restart) → dump last 2 laps → deploy last 5 if the store is sitting there → critical harvest (<12%) → overtake if the car ahead is in DRS range and store ≥ 30% → defend if the car behind is inside 0.9s → out-lap deploy → bank when store < 40% and nobody is around.
 
-**Radio:** `ERS_MODE` fires on a *change*, not every lap. Balanced is silent unless we just left overtake/dump/deploy (so the driver stops dumping).
+**Radio:** `ERS_MODE` fires on a *change*, not every lap. Balanced is silent unless we just left overtake/dump/deploy (so the driver stops dumping). Silent also when `already_in_mode` — the UDP `ersDeployMode` byte already matches the advice. Exception: harvest maps to mode 0 (`none`); if MGU-K is still ≥ 60 kW the driver is deploying and we speak.
 
+**Telemetry we keep (v0.4.2):** player store %, deploy-mode byte, this-lap harvest/deploy J (trend only after ≥ 200 kJ), instant MGU-K watts, rival store % from the same PacketCarStatusData. FastF1 has none of these — advice stays `None`.
+
+**What we still do not invent:** per-corner harvest maps, a joule remaining-time model, FastF1 ERS, or treating mode 0 as a real "harvest" button. Mode 0 is "none".
+
+---

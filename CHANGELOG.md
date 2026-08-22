@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.4.2] — 2026-08-22 — ERS telemetry that the advisor actually uses
+
+PacketCarStatusData already carried MGU-K watts and every car's ERS store.
+We were parsing the player's store and throwing the rest away.
+
+### Added
+- `CarState.ers_mguk_w` — instant MGU-K power (W) from `enginePowerMGUK`
+- `RivalState.ers_percent` — each car's store from the same CarStatus packet
+- UDP `fuelMix` now lands on `CarState.fuel_mix` (field was already there, unused)
+- CarStatus pack/unpack roundtrip test (55-byte F1 24 layout vs the 51-byte trap)
+
+### Changed
+- This-lap harvest/deploy trend stays `unknown` until ≥ 200 kJ — early-lap 60 Hz noise is not "draining"
+- Full OVERTAKE drops to DEPLOY when the car ahead has ≥ 20 percentage points more battery
+- Harvest is not `already_in_mode` if the UDP mode byte is 0 (none) but MGU-K is still ≥ 60 kW
+- Simulator and UDP sender emit live MGU-K watts and rival-ish store on the grid
+
+### Honesty
+- FastF1 still has no ERS. Missing store → `advise_ers` returns `None`. We do not invent a battery.
+- Mode 0 is still "none" in the spec, mapped to harvest because the driver is not deploying.
+
+---
+
 ## [0.4.1] — 2026-08-22 — ERS deployment logic
 
 The engineer now tells the driver what to do with the battery. Rules, not GPT.

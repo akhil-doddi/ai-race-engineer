@@ -21,6 +21,7 @@ def make_state(**kwargs) -> RaceState:
         ers_deploy_mode=kwargs.pop("ers_deploy_mode", 1),
         ers_harvested_j=kwargs.pop("ers_harvested_j", None),
         ers_deployed_j=kwargs.pop("ers_deployed_j", None),
+        ers_mguk_w=kwargs.pop("ers_mguk_w", None),
     )
     weather = kwargs.pop("weather", None) or WeatherState(
         condition=kwargs.pop("weather_cond", "clear"),

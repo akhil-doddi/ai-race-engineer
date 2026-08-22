@@ -41,6 +41,8 @@ import time
 import random
 import argparse
 
+from src.models.constants import ERS_CAPACITY_J, UDP_CAR_STATUS_FMT
+
 # ---------------------------------------------------------------------------
 # Struct format strings — must match udp_listener.py exactly.
 # ---------------------------------------------------------------------------
@@ -48,7 +50,7 @@ import argparse
 HEADER_FMT       = "<HBBBBBQfIIBB"
 LAP_DATA_FMT     = "<IIHBHBHBHBfffBBBBBBBBBBBBBBBHHBfB"
 CAR_TELEMETRY_FMT = "<HfffBbHBBHHHHHBBBBBBBBHffffBBBB"
-CAR_STATUS_FMT   = "<BBBBBfffHHBBHBBBbHHfBfffB"
+CAR_STATUS_FMT   = UDP_CAR_STATUS_FMT
 CAR_DAMAGE_FMT   = "<ffff22B"
 
 # Packet IDs — matches the spec's packetId field.
@@ -144,6 +146,13 @@ class RaceSimState:
         self.speed            = 220   # km/h
         self.gear             = 5
         self.drs              = 0
+
+        # ERS — live store, not a hardcoded 3.5 MJ. Packed into CarStatusData.
+        self.ers_store_j      = 0.70 * ERS_CAPACITY_J
+        self.ers_mode         = 1    # medium
+        self.ers_harvested_j  = 80_000.0
+        self.ers_deployed_j   = 60_000.0
+        self.ers_mguk_w       = 40_000.0
 
         # Frame counter — increments each packet send
         self.frame            = 0
@@ -268,6 +277,35 @@ class RaceSimState:
         self.speed = random.randint(180, 320)
         self.gear  = random.randint(3, 8)
         self.drs   = random.choice([0, 1])
+
+        # ── ERS ───────────────────────────────────────────────────────────
+        store = self.ers_store_j
+        if self.track_status in ("safety_car", "virtual_safety_car"):
+            store = min(ERS_CAPACITY_J, store + 0.10 * ERS_CAPACITY_J)
+            self.ers_mode = 0
+            self.ers_harvested_j, self.ers_deployed_j = 220_000.0, 20_000.0
+            self.ers_mguk_w = 0.0
+        elif (self.total_laps - self.lap) <= 2:
+            store = max(0.0, store - 0.35 * ERS_CAPACITY_J)
+            self.ers_mode = 3
+            self.ers_harvested_j, self.ers_deployed_j = 40_000.0, 450_000.0
+            self.ers_mguk_w = 120_000.0
+        elif self.gap_ahead_ms < 1000:
+            store = max(0.0, store - 0.22 * ERS_CAPACITY_J)
+            self.ers_mode = 3
+            self.ers_harvested_j, self.ers_deployed_j = 50_000.0, 380_000.0
+            self.ers_mguk_w = 120_000.0
+        elif self.gap_behind_ms < 800:
+            store = max(0.0, store - 0.14 * ERS_CAPACITY_J)
+            self.ers_mode = 2
+            self.ers_harvested_j, self.ers_deployed_j = 60_000.0, 240_000.0
+            self.ers_mguk_w = 80_000.0
+        else:
+            store = min(ERS_CAPACITY_J, store + 0.04 * ERS_CAPACITY_J)
+            self.ers_mode = 1
+            self.ers_harvested_j, self.ers_deployed_j = 180_000.0, 50_000.0
+            self.ers_mguk_w = 40_000.0
+        self.ers_store_j = store
 
         # ── Timing ────────────────────────────────────────────────────────
         self.frame        += 1
@@ -481,10 +519,10 @@ def _build_car_status_packet(state: RaceSimState) -> bytes:
         COMPOUND_MEDIUM,             # visualTyreCompound
         0,                           # tyresAgeLaps
         0,                           # vehicleFiaFlags (int8)
-        0, 0,                        # enginePowerICE, enginePowerMGUK (not used by listener)
-        4000000.0,                   # ersStoreEnergy (joules)
-        2,                           # ersDeployMode
-        100000.0, 80000.0, 200000.0, # ers harvested/deployed
+        0.0, 20_000.0,               # enginePowerICE, enginePowerMGUK (W)
+        2_400_000.0,                 # ersStoreEnergy — rival-ish 60%
+        1,                           # ersDeployMode (medium)
+        100000.0, 80000.0, 20000.0,  # harvested MGUK, MGUH, deployed
         0,                           # networkPaused
     )
 
@@ -502,10 +540,11 @@ def _build_car_status_packet(state: RaceSimState) -> bytes:
         state.compound_code,           # visualTyreCompound
         state.tyre_age_laps,           # tyresAgeLaps
         0,                             # vehicleFiaFlags
-        0, 0,                          # enginePowerICE, MGU-K (not used by listener)
-        3500000.0,                     # ersStoreEnergy
-        2,                             # ersDeployMode
-        95000.0, 75000.0, 180000.0,   # ers fields
+        0.0, float(state.ers_mguk_w),  # enginePowerICE, MGU-K (W)
+        float(state.ers_store_j),      # ersStoreEnergy — live, not a constant
+        int(state.ers_mode),
+        float(state.ers_harvested_j) * 0.55, float(state.ers_harvested_j) * 0.45,
+        float(state.ers_deployed_j),
         0,                             # networkPaused
     )
 

@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from src.models.decisions import Action, ErsMode, StrategyDecision
 from src.models.race_state import RivalState
-from src.perception.ers import advise_ers
+from src.perception.ers import advise_ers, ers_trend
 from src.strategy.planner import StrategyPlanner
 from src.strategy.strategy_tracker import StrategyTracker
 from src.communication.response_generator import fallback_line
@@ -87,6 +87,21 @@ class TestOvertakeAndDefend:
         )
         assert advise_ers(state).mode == ErsMode.DEPLOY
 
+    def test_overtake_downgrades_when_target_has_much_more_battery(self):
+        rivals = [
+            RivalState(
+                position=3, gap_to_us=-0.7, compound="Medium", tyre_age=10,
+                driver="ALO", ers_percent=85.0,
+            ),
+        ]
+        state = make_state(
+            ers_percent=40.0, gap_ahead=0.7, gap_behind=4.0, rivals=rivals,
+            position=4, laps_remaining=20,
+        )
+        adv = advise_ers(state)
+        assert adv.mode == ErsMode.DEPLOY
+        assert "more battery" in adv.radio_line.lower() or "more battery" in adv.rationale.lower()
+
 
 class TestEndgameDump:
     def test_dump_last_two_laps(self):
@@ -125,6 +140,89 @@ class TestPlannerAttach:
         assert d.ers.mode == ErsMode.HARVEST
 
 
+class TestTelemetryTrend:
+    def test_charging_when_harvest_dominates(self):
+        state = _quiet(ers_harvested_j=200_000.0, ers_deployed_j=40_000.0)
+        assert ers_trend(state) == "charging"
+
+    def test_draining_when_deploy_dominates(self):
+        state = _quiet(ers_harvested_j=40_000.0, ers_deployed_j=400_000.0)
+        assert ers_trend(state) == "draining"
+
+    def test_unknown_without_lap_energy(self):
+        state = _quiet(ers_harvested_j=None, ers_deployed_j=None)
+        assert ers_trend(state) == "unknown"
+
+    def test_unknown_early_lap_before_min_joules(self):
+        # 60 Hz cumulative this-lap J is noise until ~200 kJ.
+        state = _quiet(ers_harvested_j=5_000.0, ers_deployed_j=20_000.0)
+        assert ers_trend(state) == "unknown"
+
+    def test_mixed_when_close_and_enough_energy(self):
+        state = _quiet(ers_harvested_j=180_000.0, ers_deployed_j=160_000.0)
+        assert ers_trend(state) == "mixed"
+
+
+class TestAlreadyInMode:
+    def test_silent_when_driver_already_on_overtake(self):
+        tracker = StrategyTracker()
+        tracker._initial_brief_done = True
+        state = make_state(
+            ers_percent=55.0, ers_deploy_mode=3,
+            gap_ahead=0.7, gap_behind=4.0, rivals=[],
+            position=4, laps_remaining=20,
+        )
+        d = StrategyDecision(
+            action=Action.STAY_OUT, rationale="stay", ers=advise_ers(state),
+        )
+        assert d.ers is not None
+        assert d.ers.already_in_mode is True
+        triggers = tracker.evaluate(
+            _race_state({"lap": 10, "laps_remaining": 30, "ers_percent": 55.0}),
+            _event(), d,
+        )
+        assert "ERS_MODE" not in triggers
+
+    def test_speaks_when_driver_is_on_wrong_mode(self):
+        tracker = StrategyTracker()
+        tracker._initial_brief_done = True
+        state = make_state(
+            ers_percent=55.0, ers_deploy_mode=1,  # medium, we want overtake
+            gap_ahead=0.7, gap_behind=4.0, rivals=[],
+            position=4, laps_remaining=20,
+        )
+        d = StrategyDecision(
+            action=Action.STAY_OUT, rationale="stay", ers=advise_ers(state),
+        )
+        assert d.ers is not None
+        assert d.ers.already_in_mode is False
+        triggers = tracker.evaluate(
+            _race_state({"lap": 10, "laps_remaining": 30, "ers_percent": 55.0}),
+            _event(), d,
+        )
+        assert "ERS_MODE" in triggers
+
+    def test_harvest_not_already_when_mguk_still_deploying(self):
+        state = _quiet(
+            ers_percent=8.0, laps_remaining=20,
+            ers_deploy_mode=0,  # none — our harvest mapping
+            ers_mguk_w=90_000.0,
+        )
+        adv = advise_ers(state)
+        assert adv.mode == ErsMode.HARVEST
+        assert adv.already_in_mode is False
+
+    def test_harvest_already_when_mguk_is_quiet(self):
+        state = _quiet(
+            ers_percent=8.0, laps_remaining=20,
+            ers_deploy_mode=0,
+            ers_mguk_w=5_000.0,
+        )
+        adv = advise_ers(state)
+        assert adv.mode == ErsMode.HARVEST
+        assert adv.already_in_mode is True
+
+
 class TestRadio:
     def test_fires_on_mode_change_to_overtake(self):
         tracker = StrategyTracker()
@@ -155,7 +253,7 @@ class TestRadio:
     def test_does_not_repeat_same_mode(self):
         tracker = StrategyTracker()
         tracker._initial_brief_done = True
-        adv = advise_ers(_quiet(ers_percent=8.0, laps_remaining=20))
+        adv = advise_ers(_quiet(ers_percent=8.0, laps_remaining=20, ers_deploy_mode=1))
         d = StrategyDecision(action=Action.STAY_OUT, rationale="stay", ers=adv)
         t1 = tracker.evaluate(_race_state({"lap": 10, "laps_remaining": 30}), _event(), d)
         t2 = tracker.evaluate(_race_state({"lap": 11, "laps_remaining": 29}), _event(), d)
@@ -163,7 +261,7 @@ class TestRadio:
         assert "ERS_MODE" not in t2
 
     def test_fallback_uses_radio_line(self):
-        adv = advise_ers(_quiet(ers_percent=8.0, laps_remaining=20))
+        adv = advise_ers(_quiet(ers_percent=8.0, laps_remaining=20, ers_deploy_mode=1))
         d = StrategyDecision(action=Action.STAY_OUT, rationale="stay", ers=adv)
         line = fallback_line(d, "ERS_MODE")
         assert "harvest" in line.lower()

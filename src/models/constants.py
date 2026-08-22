@@ -120,11 +120,22 @@ STARTING_FUEL_KG = 105.0
 ERS_CAPACITY_J = 4_000_000.0
 
 # UDP ersDeployMode byte.
+# 0 is "none" in the spec, not a dedicated harvest mode. We treat it as harvest
+# because the driver is not in medium/hotlap/overtake — they are not deploying.
 ERS_DEPLOY_MODE_MAP: dict[int, str] = {
     0: "none",
     1: "medium",
     2: "hotlap",
     3: "overtake",
+}
+
+# Advice → UDP ersDeployMode byte.
+ERS_ADVICE_TO_UDP: dict[str, int] = {
+    "HARVEST": 0,
+    "BALANCED": 1,
+    "DEPLOY": 2,
+    "OVERTAKE": 3,
+    "DUMP": 3,
 }
 
 # Store % below which we harvest unless we are being passed this corner.
@@ -139,6 +150,16 @@ ERS_DEPLOY_ENDGAME_LAPS = 5
 # DRS / attack window (seconds).
 ERS_ATTACK_GAP_S = 1.2
 ERS_DEFEND_GAP_S = 0.9
+
+# This-lap harvest/deploy joules are cumulative at 60 Hz. Early in the lap
+# the ratio is noise. Ignore the trend until we have ~5% of a full store.
+ERS_TREND_MIN_J = 200_000.0
+# Instant MGU-K output that means we are still deploying, even if the
+# ersDeployMode byte is 0 (none). FIA MGU-K cap is 120 kW.
+ERS_MGUK_DEPLOY_W = 60_000.0
+# If the car we are attacking has this much more store than us, full
+# overtake is a waste — they can cover. Drop to DEPLOY.
+ERS_RIVAL_BATTERY_ADVANTAGE_PCT = 20.0
 
 # --- Weather (F1 24 PacketSessionData weather byte) ------------------------
 WEATHER_MAP: dict[int, str] = {
@@ -159,3 +180,9 @@ PACKET_ID_CAR_TELEMETRY = 6
 PACKET_ID_CAR_STATUS = 7
 PACKET_ID_CAR_DAMAGE = 10
 PACKET_ID_SESSION_HISTORY = 11
+
+# CarStatusData (F1 24), 55 bytes. After vehicleFiaFlags the spec is three
+# floats (ICE power W, MGU-K power W, ERS store J), NOT two uint16s then a
+# float. The old `<...bHHfBfffB>` 51-byte layout shifted every ERS field
+# on live PS5 packets.
+UDP_CAR_STATUS_FMT = "<BBBBBfffHHBBHBBBbfffBfffB"

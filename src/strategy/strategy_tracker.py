@@ -738,6 +738,10 @@ class StrategyTracker:
         if self._ers_advice is None:
             return []
         mode = self._ers_advice.mode
+        if self._ers_advice.already_in_mode:
+            # Driver is already on the UDP mode we want. Remember it, stay quiet.
+            self._last_ers_mode = mode
+            return []
         if mode == self._last_ers_mode:
             return []
         speakable = mode != ErsMode.BALANCED or self._last_ers_mode in (
