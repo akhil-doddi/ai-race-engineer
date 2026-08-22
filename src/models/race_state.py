@@ -50,6 +50,8 @@ class CarState:
     drs_allowed: bool = False
     ers_percent: float | None = None
     ers_deploy_mode: int | None = None
+    ers_harvested_j: float | None = None
+    ers_deployed_j: float | None = None
     pit_status: int = 0          # 0=none, 1=pitting, 2=in pit area
     num_pit_stops: int = 0
     fuel_mix: int | None = None
@@ -242,6 +244,9 @@ class RaceState:
             "pit_status": self.car.pit_status,
             "num_pit_stops": self.car.num_pit_stops,
             "ers_percent": self.car.ers_percent,
+            "ers_deploy_mode": self.car.ers_deploy_mode,
+            "ers_harvested_j": self.car.ers_harvested_j,
+            "ers_deployed_j": self.car.ers_deployed_j,
             "weather": self.weather.condition,
             "track_temp": self.weather.track_temp,
             "raining": self.weather.raining,

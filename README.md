@@ -347,7 +347,8 @@ The strategy engine speaks without being asked when any of these conditions are 
 | `PLAN_CHANGED` | Pit window shifts by 3+ laps | Once per shift |
 | `PIT_APPROACHING` | 3 laps before planned box lap | Once per stint |
 | `PIT_NOW` | At planned pit lap, `should_pit = True` | Once per stint |
-| `SC_OPPORTUNITY` | SC deployed, tyres ≥ 5 laps old | Once per SC period |
+| `SC_OPPORTUNITY` | SC deployed, planner wants the stop | Once per SC period |
+| `ERS_MODE` | ERS advice changes (harvest / deploy / overtake / dump) | On change, not on balanced |
 
 ---
 

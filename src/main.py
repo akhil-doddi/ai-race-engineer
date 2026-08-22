@@ -90,6 +90,10 @@ def _command_prompt(command: Command, engine: RaceEngine) -> str:
         return "[ENGINEER BRIEFING] Driver will conserve tyres. Confirm. One sentence."
     if command == Command.FUEL_SAVE:
         return "[ENGINEER BRIEFING] Driver switching to fuel save. Confirm lift and coast. One sentence."
+    if command == Command.HARVEST:
+        return "[ENGINEER BRIEFING] Driver will harvest ERS. Confirm harvest, charge the battery. One sentence."
+    if command == Command.DEPLOY:
+        return "[ENGINEER BRIEFING] Driver will deploy ERS. Confirm, use the battery. One sentence."
     if command == Command.STATUS:
         return (
             f"[ENGINEER BRIEFING] Status request. "
@@ -181,7 +185,7 @@ def main(argv=None) -> None:
     monitor.start()
 
     print(f"{'🎙️  Voice' if mode == 'voice' else '⌨️  Text'} mode. Engineer is live.\n")
-    print("Commands: box | stay out | push | save tyres | fuel save | status | quit\n")
+    print("Commands: box | stay out | push | save tyres | fuel save | harvest | deploy | status | quit\n")
 
     if args.headless:
         try:

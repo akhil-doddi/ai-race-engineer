@@ -100,6 +100,8 @@ def _decision_block(decision: StrategyDecision | None) -> str:
         f"Pit lap: {decision.pit_lap} | Compound: {decision.compound}\n"
         f"Confidence: {decision.confidence:.2f}\n"
         f"Why: {decision.rationale}\n"
+        f"ERS: {decision.ers.mode.value if decision.ers else 'n/a'}"
+        f"{(' — ' + decision.ers.rationale) if decision.ers else ''}\n"
         f"Target: {decision.target_car or 'n/a'} | Threat: {decision.threat_car or 'n/a'}\n"
         f"Candidates: {alts or 'n/a'}\n"
     )
@@ -142,11 +144,15 @@ def fallback_line(decision: StrategyDecision | None, trigger: str) -> str:
     """Offline / API-failure radio. Deterministic, never silent on a box call."""
     if decision is None:
         return "Stand by."
+    if trigger == "ERS_MODE" and decision.ers:
+        return decision.ers.radio_line or decision.ers.rationale.split(".")[0]
     if decision.is_box_call:
         cpd = decision.compound or "the next set"
         return f"Box box box. We're going onto {cpd}."
     if decision.action.value.endswith("_STAY") or decision.is_stay:
         return "Stay out. Hold position."
+    if trigger == "ERS_MODE" and decision.ers:
+        return decision.ers.radio_line or decision.ers.rationale.split(".")[0]
     if trigger == "PUSH_MODE" or decision.mode.value == "PUSH":
         return "Push now. You have pace on the car ahead."
     if decision.mode.value == "FUEL_SAVE":

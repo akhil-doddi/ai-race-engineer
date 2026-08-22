@@ -41,6 +41,20 @@ class TestCommands:
     def test_attack(self):
         assert parse_intent("Attack").command == Command.ATTACK
 
+    def test_harvest(self):
+        assert parse_intent("Harvest").command == Command.HARVEST
+
+    def test_charge_battery(self):
+        assert parse_intent("Charge the battery").command == Command.HARVEST
+
+    def test_deploy(self):
+        assert parse_intent("Deploy").command == Command.DEPLOY
+
+    def test_should_i_harvest_is_question(self):
+        i = parse_intent("Should I harvest?")
+        assert i.kind == IntentKind.QUESTION
+
+
 
 class TestQuestions:
     def test_should_i_box_is_question_not_command(self):

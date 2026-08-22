@@ -151,6 +151,10 @@ class StrategyTracker:
         self._gap_buffer_sc_tainted: bool = False
         self._push_mode_called: bool = False
 
+        # Last ERS mode we told the driver. None until the first non-balanced call.
+        self._last_ers_mode = None
+        self._ers_advice = None
+
     def evaluate(self, race_state: dict, event: dict, decision=None) -> list[str]:
         """
         Evaluate the current race situation and return a list of trigger names.
@@ -630,7 +634,7 @@ class StrategyTracker:
     def _evaluate_from_decision(
         self, race_state, event, decision, current_lap, current_position, new_plan,
     ) -> list[str]:
-        from src.models.decisions import Action, RaceMode
+        from src.models.decisions import Action, RaceMode, ErsMode
 
         sc_active = event.get("safety_car", False) or race_state.get("track_status") in (
             "safety_car", "virtual_safety_car",
@@ -697,6 +701,10 @@ class StrategyTracker:
                 self._last_spoken_lap = current_lap
                 return ["ENDGAME_MANAGE"]
 
+        ers_trigger = self._ers_trigger(decision, current_lap)
+        if ers_trigger:
+            return ers_trigger
+
         # Informational: position / DRS still fire when the lap is otherwise quiet.
         if (self._last_position is not None
                 and current_position != self._last_position
@@ -721,6 +729,25 @@ class StrategyTracker:
         self._last_position = current_position
         self._last_drs = current_drs
         return triggers
+
+    def _ers_trigger(self, decision, current_lap: int) -> list[str]:
+        """Speak when ERS advice changes. Stay silent on the default BALANCED."""
+        from src.models.decisions import ErsMode
+
+        self._ers_advice = getattr(decision, "ers", None)
+        if self._ers_advice is None:
+            return []
+        mode = self._ers_advice.mode
+        if mode == self._last_ers_mode:
+            return []
+        speakable = mode != ErsMode.BALANCED or self._last_ers_mode in (
+            ErsMode.OVERTAKE, ErsMode.DUMP, ErsMode.DEPLOY,
+        )
+        self._last_ers_mode = mode
+        if not speakable:
+            return []
+        self._last_spoken_lap = current_lap
+        return ["ERS_MODE"]
 
     # -----------------------------------------------------------------------
     # Prompt builders — these are the instructions sent to the AI for each
@@ -891,6 +918,19 @@ class StrategyTracker:
                 f"We are P{pos} with {gap_ahe:.1f}s to the car ahead. "
                 f"1 sentence. Tell the driver DRS is active and to use it if "
                 f"within range. Short, sharp radio style."
+            )
+
+        elif trigger == "ERS_MODE":
+            adv = self._ers_advice
+            store = race_state.get("ers_percent")
+            store_txt = f"{store:.0f}%" if store is not None else "unknown"
+            mode = adv.mode.value if adv else "BALANCED"
+            why = adv.rationale if adv else "Hold balanced ERS."
+            return (
+                f"[ENGINEER BRIEFING] ERS call. Mode {mode}. Store {store_txt}. {why} "
+                f"One sentence. Lead with the action "
+                f"('Harvest', 'Overtake mode', 'Deploy', 'Use the battery'). "
+                f"Do not mention pit strategy. Radio style."
             )
 
         elif trigger == "POSITION_GAINED":

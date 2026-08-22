@@ -27,6 +27,8 @@ class Command(str, Enum):
     FUEL_SAVE = "FUEL_SAVE"
     DEFEND = "DEFEND"
     ATTACK = "ATTACK"
+    HARVEST = "HARVEST"
+    DEPLOY = "DEPLOY"
     STATUS = "STATUS"
 
 
@@ -53,6 +55,10 @@ _COMMANDS: list[tuple[re.Pattern, Command, str]] = [
      Command.DEFEND, "Defend. Don't take the risk."),
     (re.compile(r"\b(attack|overtake|have a go)\b", re.I),
      Command.ATTACK, "Attack when you're in range."),
+    (re.compile(r"\b(harvest|charge (the )?(battery|ers)|save ers|ers harvest)\b", re.I),
+     Command.HARVEST, "Harvest. Charge the battery."),
+    (re.compile(r"\b(deploy|use (the )?(battery|ers)|ers deploy)\b", re.I),
+     Command.DEPLOY, "Deploy. Use the battery."),
     (re.compile(r"\b(status|how are we|sitrep|update)\b", re.I),
      Command.STATUS, ""),
 ]
@@ -73,6 +79,8 @@ def parse_intent(text: str) -> Intent:
         if pattern.search(raw):
             # "should I box?" is a question, not a command.
             if command == Command.BOX and re.search(r"\b(should|can|do i)\b", raw, re.I):
+                return Intent(kind=IntentKind.QUESTION, command=None, raw=raw)
+            if command in (Command.HARVEST, Command.DEPLOY) and re.search(r"\b(should|can|do i)\b", raw, re.I):
                 return Intent(kind=IntentKind.QUESTION, command=None, raw=raw)
             if command == Command.STATUS:
                 return Intent(kind=IntentKind.QUESTION, command=Command.STATUS, raw=raw)

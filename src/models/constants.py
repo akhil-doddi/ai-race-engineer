@@ -115,6 +115,31 @@ SC_MIN_TYRE_AGE = 5
 DEFAULT_FUEL_PER_LAP = 2.0
 STARTING_FUEL_KG = 105.0
 
+# --- ERS -------------------------------------------------------------------
+# F1 24 PacketCarStatusData: ersStoreEnergy is joules. Typical usable store ~4 MJ.
+ERS_CAPACITY_J = 4_000_000.0
+
+# UDP ersDeployMode byte.
+ERS_DEPLOY_MODE_MAP: dict[int, str] = {
+    0: "none",
+    1: "medium",
+    2: "hotlap",
+    3: "overtake",
+}
+
+# Store % below which we harvest unless we are being passed this corner.
+ERS_CRITICAL_PCT = 12.0
+# Full overtake needs enough battery to finish the move.
+ERS_OVERTAKE_MIN_PCT = 30.0
+# Partial deploy (cover DRS / out-lap) needs less.
+ERS_DEPLOY_MIN_PCT = 15.0
+# Last-N-laps dump: don't take joules home.
+ERS_DUMP_LAPS = 2
+ERS_DEPLOY_ENDGAME_LAPS = 5
+# DRS / attack window (seconds).
+ERS_ATTACK_GAP_S = 1.2
+ERS_DEFEND_GAP_S = 0.9
+
 # --- Weather (F1 24 PacketSessionData weather byte) ------------------------
 WEATHER_MAP: dict[int, str] = {
     0: "clear",

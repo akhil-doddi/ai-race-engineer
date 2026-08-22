@@ -35,6 +35,23 @@ class RaceMode(str, Enum):
     NOMINAL = "NOMINAL"
 
 
+class ErsMode(str, Enum):
+    """What the driver should do with the battery. Not the UDP byte."""
+    HARVEST = "HARVEST"
+    BALANCED = "BALANCED"
+    DEPLOY = "DEPLOY"
+    OVERTAKE = "OVERTAKE"
+    DUMP = "DUMP"
+
+
+@dataclass
+class ErsAdvice:
+    mode: ErsMode
+    rationale: str
+    store_pct: float
+    radio_line: str = ""
+
+
 @dataclass
 class Candidate:
     action: Action
@@ -70,6 +87,7 @@ class StrategyDecision:
     target_car: str | None = None
     threat_car: str | None = None
     plan: StrategyPlan = field(default_factory=StrategyPlan)
+    ers: ErsAdvice | None = None
 
     @property
     def is_box_call(self) -> bool:

@@ -44,7 +44,7 @@ import threading
 import time
 
 from config.settings import UDP_HOST, UDP_PORT, TOTAL_LAPS, BASE_LAP_TIME
-from src.models.constants import TYRE_COMPOUND_MAP, WEATHER_MAP
+from src.models.constants import ERS_CAPACITY_J, TYRE_COMPOUND_MAP, WEATHER_MAP
 
 
 # ---------------------------------------------------------------------------
@@ -168,6 +168,9 @@ class UDPTelemetryListener:
             "air_temp":       None,
             "raining":        False,
             "ers_percent":    None,
+            "ers_deploy_mode": None,
+            "ers_harvested_j": None,
+            "ers_deployed_j": None,
             "drs_allowed":    False,
             "wear_fl":        0.0,
             "wear_fr":        0.0,
@@ -539,16 +542,21 @@ class UDPTelemetryListener:
         drs_allowed          = bool(s[11]) if len(s) > 11 else False
         ers_store            = s[19] if len(s) > 19 else None
         ers_mode             = s[20] if len(s) > 20 else None
+        harvested_mguk       = s[21] if len(s) > 21 else None
+        harvested_mguh       = s[22] if len(s) > 22 else None
+        deployed_j           = s[23] if len(s) > 23 else None
 
         compound_name = TYRE_COMPOUND_MAP.get(visual_tyre_compound, "Unknown")
 
         fuel_per_lap = round(fuel_in_tank / fuel_remaining_laps, 2) \
                        if fuel_remaining_laps > 0 else self.data["fuel_per_lap"]
 
-        # ERS store is joules; F1 cars hold ~4 MJ.
         ers_pct = None
         if ers_store is not None and ers_store >= 0:
-            ers_pct = round(min(100.0, max(0.0, float(ers_store) / 4_000_000.0 * 100.0)), 1)
+            ers_pct = round(min(100.0, max(0.0, float(ers_store) / ERS_CAPACITY_J * 100.0)), 1)
+        harvested_j = None
+        if harvested_mguk is not None or harvested_mguh is not None:
+            harvested_j = float(harvested_mguk or 0) + float(harvested_mguh or 0)
 
         # Parse every car's status so rivals have compound + age.
         array_offset = HEADER_SIZE
@@ -576,6 +584,8 @@ class UDPTelemetryListener:
             self.data["drs_allowed"]   = drs_allowed
             self.data["ers_percent"]   = ers_pct
             self.data["ers_deploy_mode"] = ers_mode
+            self.data["ers_harvested_j"] = harvested_j
+            self.data["ers_deployed_j"] = float(deployed_j) if deployed_j is not None else None
 
     def _parse_car_damage(self, data: bytes, player_idx: int):
         """

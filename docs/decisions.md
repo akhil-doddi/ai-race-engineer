@@ -225,3 +225,16 @@ Understanding the reasoning helps future contributors maintain the system's inte
 **`session_fastest_lap` as Phase 3 #7 foundation:** The trigger for "driver can challenge for fastest lap" requires knowing the current session fastest from all 20 cars. That number changes every lap as teams push. FastF1 provides per-driver lap times for the full grid, so `_compute_running_fastest_lap()` is a natural O(n) pass over the dataset. It flows through `state_manager.py` as a pass-through field (defaults `None` for simulator and UDP sources, which don't have full-grid data). Phase 3 #7 reads it directly from `race_state["session_fastest_lap"]` without any new data plumbing.
 
 **Alternative considered:** Building a separate `FastF1DataBroker` class that all layers query directly rather than funnelling through `get_snapshot()`. Rejected because it would break the single-source-of-truth contract — two paths to the same data creates synchronisation bugs. The telemetry interface is the right abstraction boundary.
+
+---
+
+## ADR-021: ERS Deployment Is a Rule, Not a Prompt
+
+**Decision:** `advise_ers()` in `src/perception/ers.py` picks harvest / balanced / deploy / overtake / dump from store %, gaps, and race phase. The planner attaches `ErsAdvice` to every `StrategyDecision`. GPT only phrases it. FastF1 has no ERS — advice is `None`, never a made-up battery.
+
+**Why a rule table, not remaining-time:** We do not have per-corner harvest maps. Store % + "are we in a fight" + "how many laps left" is what a pit wall actually uses on the radio. Remaining-time math on joules would be theatre.
+
+**Priority:** SC harvest (charge for the restart) → dump last 2 laps → deploy last 5 if the store is sitting there → critical harvest (<12%) → overtake if the car ahead is in DRS range and store ≥ 30% → defend if the car behind is inside 0.9s → out-lap deploy → bank when store < 40% and nobody is around.
+
+**Radio:** `ERS_MODE` fires on a *change*, not every lap. Balanced is silent unless we just left overtake/dump/deploy (so the driver stops dumping).
+

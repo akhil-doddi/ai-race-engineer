@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.4.1] — 2026-08-22 — ERS deployment logic
+
+The engineer now tells the driver what to do with the battery. Rules, not GPT.
+
+### Added
+- `src/perception/ers.py` — harvest / balanced / deploy / overtake / dump from store %, gaps, phase
+- `ErsAdvice` on every `StrategyDecision` when telemetry has an ERS store (UDP + simulator). FastF1 stays `None`
+- `ERS_MODE` radio trigger on mode *change* (silent on the default balanced state)
+- Driver commands: `harvest` / `charge the battery`, `deploy` / `use the battery`
+- UDP harvested/deployed joules this lap; simulator store that charges under SC and dumps in a fight
+- No data → no advice. We do not invent a battery.
+
+Priority: SC harvest → last-laps dump → critical harvest → attack → defend → out-lap deploy → bank.
+
+---
+
 ## [0.4.0] — 2026-08-22 — Dynamic strategy engine
 
 The system is no longer telemetry → GPT commentary, and no longer a fixed pit table.

@@ -140,6 +140,8 @@ def build_race_state(raw: dict) -> RaceState:
             drs_allowed=bool(raw.get("drs_allowed", False)),
             ers_percent=_opt_float(raw.get("ers_percent")),
             ers_deploy_mode=raw.get("ers_deploy_mode"),
+            ers_harvested_j=_opt_float(raw.get("ers_harvested_j")),
+            ers_deployed_j=_opt_float(raw.get("ers_deployed_j")),
             pit_status=int(raw.get("pit_status", 0) or 0),
             num_pit_stops=int(raw.get("num_pit_stops", 0) or 0),
             fuel_mix=raw.get("fuel_mix"),

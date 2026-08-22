@@ -11,9 +11,9 @@ Telemetry ingestion (start/stop/get_snapshot)
         ↓
 RaceState (typed, source-of-truth)
         ↓
-Perception (degradation, rivals)
+Perception (degradation, rivals, ERS)
         ↓
-Strategy planner (candidate remaining-time model)
+Strategy planner (candidate remaining-time model + ERS advice)
         ↓
 StrategyDecision
         ↓
@@ -34,6 +34,7 @@ GPT never invents telemetry or overrides the plan.
 - `src/models/race_state.py` — RaceState / TyreState / RivalState / …
 - `src/strategy/planner.py` — candidate evaluation
 - `src/perception/degradation.py` — observed deg, not a 25-lap table
+- `src/perception/ers.py` — harvest / deploy / overtake / dump. No ERS data → no advice.
 - `src/communication/intent.py` — command vs question vs radio
 - `src/communication/response_generator.py` — GPT phrasing only
 - `src/harness/compare.py` — replay planner vs observed pits

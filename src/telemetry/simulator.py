@@ -88,6 +88,8 @@ class TelemetrySimulator:
             "num_pit_stops":    0,
             "weather":          "clear",
             "raining":          False,
+            "ers_percent":      70.0,
+            "ers_deploy_mode":  1,   # medium
         }
 
     # -----------------------------------------------------------------------
@@ -244,6 +246,26 @@ class TelemetrySimulator:
             self.data["speed"] = random.randint(180, 320)
             self.data["gear"]  = random.randint(3, 8)
             self.data["drs"]   = bool(self.data["gap_ahead"] < 1.0 and random.random() < 0.4)
+
+            # ── ERS ───────────────────────────────────────────────────────
+            # Simple store: harvest under SC / clean air, dump when fighting.
+            store = float(self.data.get("ers_percent", 70.0))
+            if self.data["track_status"] == "safety_car":
+                store = min(100.0, store + 10.0)
+                self.data["ers_deploy_mode"] = 0
+            elif self.data["laps_remaining"] <= 2:
+                store = max(0.0, store - 35.0)
+                self.data["ers_deploy_mode"] = 3
+            elif self.data["gap_ahead"] < 1.0:
+                store = max(0.0, store - 22.0)
+                self.data["ers_deploy_mode"] = 3
+            elif self.data["gap_behind"] < 0.8:
+                store = max(0.0, store - 14.0)
+                self.data["ers_deploy_mode"] = 2
+            else:
+                store = min(100.0, store + 4.0)
+                self.data["ers_deploy_mode"] = 1
+            self.data["ers_percent"] = round(store, 1)
 
             time.sleep(5)
 

@@ -1,6 +1,6 @@
 [project]
 name = "ai-race-engineer"
-version = "0.4.0"
+version = "0.4.1"
 description = "Real-time AI race engineer for F1 24"
 requires-python = ">=3.10"
 

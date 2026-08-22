@@ -28,6 +28,7 @@ from src.models.decisions import (
 )
 from src.models.race_state import RaceState
 from src.perception.degradation import DegEstimate
+from src.perception.ers import advise_ers
 from src.perception.rivals import RivalPicture, classify
 
 log = logging.getLogger("race_engineer.planner")
@@ -125,7 +126,7 @@ class StrategyPlanner:
             stay.score = 100.0
             self.plan.mode = RaceMode.SURVIVE
             self.plan.planned_pit_lap = None
-            return StrategyDecision(
+            return self._finish(StrategyDecision(
                 action=Action.FINISH,
                 rationale=stay.rationale,
                 confidence=0.85,
@@ -134,7 +135,7 @@ class StrategyPlanner:
                 plan=self.plan,
                 target_car=_label(picture.target),
                 threat_car=_label(picture.threat),
-            )
+            ), state, picture)
 
         # --- Safety car / VSC: evaluate PIT vs STAY, do not auto-box ------
         if state.track.is_full_sc:
@@ -240,7 +241,7 @@ class StrategyPlanner:
         if mode == RaceMode.FUEL_SAVE:
             rationale += f" Fuel is {fuel_laps:.1f} laps vs {remaining} remaining — lift and coast."
 
-        return StrategyDecision(
+        return self._finish(StrategyDecision(
             action=best.action,
             rationale=rationale.strip(),
             compound=best.compound,
@@ -251,7 +252,7 @@ class StrategyPlanner:
             plan=self.plan,
             target_car=_label(picture.target),
             threat_car=_label(picture.threat),
-        )
+        ), state, picture)
 
     def _stay_candidate(self, state: RaceState, deg: DegEstimate, laps: int) -> Candidate:
         t = _remaining_time_on_set(
@@ -370,7 +371,7 @@ class StrategyPlanner:
                 f"A {pit_loss:.1f}s stop is not worth the position."
             )
 
-        return StrategyDecision(
+        return self._finish(StrategyDecision(
             action=action,
             rationale=chosen.rationale,
             compound=next_cpd if want_pit else None,
@@ -381,7 +382,14 @@ class StrategyPlanner:
             plan=self.plan,
             target_car=_label(picture.target),
             threat_car=_label(picture.threat),
-        )
+        ), state, picture)
+
+
+    def _finish(
+        self, decision: StrategyDecision, state: RaceState, picture: RivalPicture,
+    ) -> StrategyDecision:
+        decision.ers = advise_ers(state, picture, decision.mode)
+        return decision
 
 
 def _label(rival) -> str | None:
