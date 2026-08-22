@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.4.3] — 2026-08-22 — Finish the original v0.4 spec
+
+Weather compounds are a pit call. Fastest lap is a radio call. The docs match the code.
+
+### Added
+- Weather-forced pit: slicks in rain → Inter/Wet; wets in the dry → slicks. Remaining-time does not argue. Last two laps stay out.
+- `FASTEST_LAP` trigger (Phase 3 #7) — last stint, within 0.4s of session best, or on a fresh enough set. Once per race.
+- UDP `session_fastest_lap` from the min last-lap time of all 22 cars. Simulator still has no grid → stays `None`.
+- `src/perception/pace.py` — no session best, no call. We do not invent a time.
+
+### Fixed
+- `PIT_NOW` was swallowed by `PLAN_CHANGED` when the box lap jumped by 3+. A box call is the message.
+
+### Changed
+- README, roadmap, and trigger table now describe the v0.4 pipeline (no 50% auto-pit, no live tyre overlay, CI is done, Phase 3 is done).
+
+---
+
 ## [0.4.2] — 2026-08-22 — ERS telemetry that the advisor actually uses
 
 PacketCarStatusData already carried MGU-K watts and every car's ERS store.

@@ -33,6 +33,8 @@ TRIGGER TYPES (in priority order):
     POSITION_GAINED   — Driver overtook: "Up to P7, gap ahead 0.8s."
     POSITION_LOST     — Driver was overtaken: "Dropped to P9, defend."
     DRS_ENABLED       — DRS first available this stint: "DRS active, use it."
+    ERS_MODE          — Battery advice changed: "Harvest / overtake / deploy."
+    FASTEST_LAP       — Last stint, within range of session best (or just set it).
 
 ANTI-SPAM PROTECTION:
     - Each trigger fires ONCE per lap (last_spoken_lap guard)
@@ -154,6 +156,10 @@ class StrategyTracker:
         # Last ERS mode we told the driver. None until the first non-balanced call.
         self._last_ers_mode = None
         self._ers_advice = None
+
+        # Fastest-lap call — once per race. Not reset on pit: there is one
+        # session best, and we only hunt it in the last stint.
+        self._fastest_lap_called: bool = False
 
     def evaluate(self, race_state: dict, event: dict, decision=None) -> list[str]:
         """
@@ -635,6 +641,7 @@ class StrategyTracker:
         self, race_state, event, decision, current_lap, current_position, new_plan,
     ) -> list[str]:
         from src.models.decisions import Action, RaceMode, ErsMode
+        from src.perception.pace import fastest_lap_opportunity
 
         sc_active = event.get("safety_car", False) or race_state.get("track_status") in (
             "safety_car", "virtual_safety_car",
@@ -645,16 +652,23 @@ class StrategyTracker:
             self._vsc_called = False
         self.pit_prompted_during_sc = self._sc_pit_called
 
+        action = decision.action
         if decision.pit_lap:
-            if self.planned_pit_lap is not None and abs(decision.pit_lap - self.planned_pit_lap) >= 3:
-                if event.get("race_phase", "mid") != "endgame":
-                    self._prev_planned_pit_lap = self.planned_pit_lap
-                    self.planned_pit_lap = decision.pit_lap
-                    self._last_spoken_lap = current_lap
-                    return ["PLAN_CHANGED"]
+            boxing_now = action in (
+                Action.PIT_NOW, Action.UNDERCUT, Action.SC_PIT, Action.VSC_PIT,
+            )
+            if (
+                self.planned_pit_lap is not None
+                and abs(decision.pit_lap - self.planned_pit_lap) >= 3
+                and event.get("race_phase", "mid") != "endgame"
+                and not boxing_now
+            ):
+                self._prev_planned_pit_lap = self.planned_pit_lap
+                self.planned_pit_lap = decision.pit_lap
+                self._last_spoken_lap = current_lap
+                return ["PLAN_CHANGED"]
             self.planned_pit_lap = decision.pit_lap
 
-        action = decision.action
         triggers: list[str] = []
 
         if sc_active:
@@ -704,6 +718,16 @@ class StrategyTracker:
         ers_trigger = self._ers_trigger(decision, current_lap)
         if ers_trigger:
             return ers_trigger
+
+        if (action not in (
+                Action.PIT_NOW, Action.UNDERCUT, Action.SC_PIT, Action.VSC_PIT,
+            )
+            and not self._fastest_lap_called
+            and fastest_lap_opportunity(race_state)
+        ):
+            self._fastest_lap_called = True
+            self._last_spoken_lap = current_lap
+            return ["FASTEST_LAP"]
 
         # Informational: position / DRS still fire when the lap is otherwise quiet.
         if (self._last_position is not None
@@ -812,8 +836,8 @@ class StrategyTracker:
         elif trigger == "PIT_NOW":
             return (
                 f"[ENGINEER BRIEFING] Call the driver into the pits NOW. "
-                f"We are on lap {lap}. Tyres at {life:.0f}%. "
-                f"Say box box box. Confirm new tyre compound ({compound} → fresh set). "
+                f"We are on lap {lap}. Tyres at {life:.0f}% on {compound}. "
+                f"Say box box box. "
                 f"1-2 sentences. Urgent radio style."
             )
 
@@ -935,6 +959,26 @@ class StrategyTracker:
                 f"One sentence. Lead with the action "
                 f"('Harvest', 'Overtake mode', 'Deploy', 'Use the battery'). "
                 f"Do not mention pit strategy. Radio style."
+            )
+
+        elif trigger == "FASTEST_LAP":
+            session = race_state.get("session_fastest_lap")
+            ours = race_state.get("last_lap_seconds")
+            session_txt = f"{session:.3f}s" if session is not None else "unknown"
+            ours_txt = f"{ours:.3f}s" if ours is not None else "unknown"
+            have_it = (
+                session is not None and ours is not None and ours <= session
+            )
+            if have_it:
+                return (
+                    f"[ENGINEER BRIEFING] Driver just set session fastest ({ours_txt}). "
+                    f"One sentence. That's fastest lap — don't give it away. Radio style."
+                )
+            return (
+                f"[ENGINEER BRIEFING] Fastest lap is on. Session best {session_txt}, "
+                f"our last {ours_txt}, P{pos} on {compound} age {race_state.get('tire_age_laps')}. "
+                f"{laps_rem} laps remaining. One sentence: push for fastest lap this lap. "
+                f"Do not mention a pit stop. Radio style."
             )
 
         elif trigger == "POSITION_GAINED":

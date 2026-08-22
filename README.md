@@ -17,9 +17,11 @@ The system connects directly to the Codemasters F1 24 UDP telemetry broadcast fr
 ## Key Features
 
 - **Live PS5 telemetry** — binary Codemasters F1 24 UDP packets parsed at runtime on port 20777. Live tyre compound, age, wear, pitStatus, weather, ERS, and rivals are source of truth.
-- **Dynamic strategy planner** — compares stay / pit-now / pit-window / undercut / overcut / SC / VSC candidates by estimated remaining race time. Not a "Medium = 25 laps" table.
+- **Dynamic strategy planner** — compares stay / pit-now / pit-window / undercut / overcut / SC / VSC / weather-compound candidates by estimated remaining race time. Not a "Medium = 25 laps" table.
 - **Observed tyre degradation** — rolling in-stint lap-time slope, cliff detection, priors only until enough samples exist.
 - **Rival picture** — target, threat, undercut/overcut, out-lap traffic.
+- **ERS** — harvest / deploy / overtake / dump from store, MGU-K watts, and rival battery. FastF1 stays silent.
+- **Fastest lap** — last-stint radio when session best is real (UDP grid or FastF1). Simulator has no grid — no invented time.
 - **Truthful telemetry** — UDP and FastF1 never overlay fabricated post-pit tyre state. Simulator-only pit FSM remains, because that source cannot pit itself.
 - **Intent layer** — "Box" / "Stay out" / "Push" are commands. GPT does not decide them.
 - **Non-blocking radio** — telemetry loop never waits on GPT or TTS. Priority queue drops stale chatter.
@@ -38,25 +40,18 @@ PROCESS 1: Telemetry Source
 PS5 (Codemasters F1 24)              ← live race
        OR
 src/telemetry/udp_sender.py          ← simulated race (no PS5 required)
-
-Both broadcast structured UDP packets to 127.0.0.1:20777
-
+       OR
+FastF1Replay                         ← historical race, lap by lap
 
 PROCESS 2: AI Race Engineer
 ────────────────────────────
-                ┌─────────────────────────────────────────┐
-THREAD 1        │  ProactiveMonitor (1-second poll loop)  │
-(background)    │                                          │
-                │  UDPListener → Controller → RaceState   │
-                │        → EventDetector → Tracker        │
-                │              → AI → speak()             │
-                └────────────────────┬────────────────────┘
-                                     │ shared state
-                ┌────────────────────▼────────────────────┐
-THREAD 2        │  Main loop (driver interaction)         │
-(main)          │                                          │
-                │  listen() → ask_engineer() → speak()    │
-                └─────────────────────────────────────────┘
+THREAD 1  RaceEngine tick (1 Hz)
+          snapshot → RaceState → perception → planner → decision
+          → StrategyTracker trigger → RadioQueue
+          (never calls GPT or TTS)
+
+THREAD 2  RadioWorker
+          dequeues → GPT phrases the decision → TTS
 ```
 
 Data flow within the engineer process:
@@ -68,7 +63,7 @@ TelemetryController          emulates_pits=True only for the Python simulator
         ↓
 RaceState                    typed contract (dict-compatible)
         ↓
-Perception                   degradation + rival classification
+Perception                   degradation + rivals + ERS + fastest-lap window
         ↓
 StrategyPlanner              candidate remaining-time model → StrategyDecision
         ↓
@@ -119,32 +114,35 @@ Thread-safe: `trigger_pit()` and `get_snapshot()` share a `threading.Lock()`.
 ### Race State Builder
 `src/race_state/state_manager.py`
 
-Normalises the raw telemetry dict from any source into a clean, typed, consistently shaped `race_state`. Applies defaults for missing keys, casts types, and ensures all downstream layers receive the same structure regardless of which telemetry source is active. This is the ADR-003 abstraction that made the Phase 1 → Phase 2 migration a single-line change.
+Normalises the raw telemetry dict from any source into a typed `RaceState`. Applies defaults for missing keys, casts types, and ensures all downstream layers receive the same structure regardless of which telemetry source is active.
 
 ---
 
-### Event Detector
-`src/events/event_detector.py`
+### Perception
+`src/perception/degradation.py` | `rivals.py` | `ers.py` | `pace.py`
 
-A fast, deterministic rule engine that takes a `race_state` dict and returns an `event` dict with an urgency level (`green` / `yellow` / `red`), a `should_pit` boolean, a reason string, and a `safety_car` flag. No AI involved here — all decisions are mathematical.
-
-Key rules: tyre life thresholds (<15% red, <30% yellow), fuel projection, pit window by stint age, SC opportunity (requires `tire_age >= SC_MIN_TYRE_AGE = 5` to prevent boxing immediately after a recent stop), gap alerts, and an end-of-race override that cancels pit recommendations with 3 laps remaining.
+Observed tyre degradation, rival classification, ERS harvest/deploy advice, and the fastest-lap window. No data → no advice. FastF1 has no ERS; we do not invent a battery.
 
 ---
 
-### Strategy Engine
+### Strategy Planner
+`src/strategy/planner.py`
+
+Compares stay / pit-now / pit-window / undercut / overcut / SC / VSC / weather-compound candidates by estimated remaining race time. SC/VSC is evaluate-then-choose, never auto-box. Slicks in rain (or wets in the dry) is a pit, not a remaining-time debate. The planner is the only thing that calls a stop; GPT never does.
+
+---
+
+### Strategy Tracker
 `src/strategy/strategy_tracker.py`
 
-The module that transforms the system from a reactive chatbot into a proactive race engineer. Called every lap by the proactive monitor, it maintains state across laps (pit plan, previous estimates, flags) and returns a list of trigger names when the engineer should speak.
-
-Planned pit lap is recalculated each lap from `current_lap + laps_left_on_tyre` and compared against the previous estimate. A shift of 3+ laps fires `PLAN_CHANGED`. A set of guard flags (`_pit_called`, `_approaching_called`, `_sc_pit_called`, `_last_spoken_lap`) prevents any trigger from firing more than once under the correct conditions.
+Maps the planner's `StrategyDecision` onto radio triggers and anti-spam flags. Called every tick. Does not decide strategy.
 
 ---
 
 ### AI Engineer
 `src/communication/response_generator.py`
 
-Calls GPT-4o-mini with a structured system prompt that establishes the engineer persona, plus a rolling history of up to 20 messages for conversational context. The `build_prompt()` method in `StrategyTracker` constructs tightly scoped instructions for each trigger type — the AI is told *what to communicate*, not asked to decide *whether* to communicate. This keeps responses consistent, radio-appropriate, and latency-bounded.
+GPT-4o-mini phrases an authoritative decision. The `build_prompt()` method constructs tightly scoped radio copy. Offline fallback lines cover every trigger including ERS and fastest lap.
 
 ---
 
@@ -159,20 +157,20 @@ Calls GPT-4o-mini with a structured system prompt that establishes the engineer 
 
 ## Engineering Challenges Solved
 
-### Modifying Read-Only Telemetry Dynamically
-The PS5 game's UDP stream is a read-only broadcast. It has no concept of a pit stop triggered by our system — it continues sending the old tyre compound and wear values after the driver pits. The solution is the TelemetryController proxy: all consumers call `get_snapshot()` on the controller, not on the raw listener. The controller intercepts the call and applies current overrides, making the field modification invisible to the rest of the system.
+### Truthful live telemetry
+The PS5 UDP stream is read-only. Live UDP and FastF1 never overlay fabricated post-pit tyre state — the game (or FastF1) already reports compound, wear, and pitStatus. The PitStateMachine overlay exists only for the Python simulator, which cannot pit itself.
 
 ### Dual-Thread Synchronisation
-The proactive monitor thread and the main driver-input thread both call `get_snapshot()` concurrently. The PitStateMachine's `tick()` advances its internal state on every call, meaning concurrent calls without locking would corrupt state. A single `threading.Lock()` in the controller serialises all state machine access. The lock is held only for the state machine operations, not for the downstream processing, to minimise contention.
+The race loop and the driver-input thread both call `get_snapshot()` concurrently. The PitStateMachine's `tick()` advances on every call, so concurrent access without locking would corrupt state. A single `threading.Lock()` in the controller serialises FSM access. GPT and TTS run on a third worker and never block the tick.
 
 ### Proactive AI Decision Model
-Standard LLM integrations are reactive: user sends a message, AI responds. Race engineering requires the opposite — the AI should interrupt when conditions warrant it. The StrategyTracker solves this by decoupling the trigger decision from the AI call. Deterministic rules fire the trigger; the AI only receives a briefing prompt after the trigger is confirmed. This keeps trigger latency near zero and AI latency contained to the response generation step.
+Standard LLM integrations are reactive: user sends a message, AI responds. Race engineering requires the opposite. The planner decides WHAT; the tracker decides WHEN to speak; GPT only phrases. Trigger latency stays near zero.
 
 ### Pit Stop Finite State Machine
-A boolean `is_pitting` flag cannot represent the ordered phases of a pit stop, each with different duration and different telemetry behaviour. The FSM makes each phase explicit and prevents invalid transitions — a second `trigger_pit()` call while already in `PIT_STOP` returns `False` immediately. The phase state determines which fields are overridden and for how long.
+A boolean `is_pitting` flag cannot represent the ordered phases of a pit stop. The FSM is simulator-only. Duplicate `trigger_pit()` while already in `PIT_STOP` returns `False`.
 
 ### Safety Car Event Handling
-The safety car window is time-critical and must not trigger more than once per SC period, and must not allow normal strategy triggers to "leak through" while the SC is deployed. The `_sc_pit_called` flag enforces the once-per-period rule. The `return []` statement at the end of the SC block — not `pass`, not `continue` — ensures the function exits immediately, blocking `PLAN_CHANGED`, `PIT_NOW`, and `PIT_APPROACHING` from evaluating on the same lap.
+SC/VSC is evaluate-then-choose. Fresh tyres stay out. Old tyres take the cheap stop. VSC does not auto-box healthy Mediums just because discounted pit loss looks cheap. The tracker fires one radio call per period.
 
 ---
 
@@ -301,38 +299,23 @@ pytest tests/ -v
 ```
 ai-race-engineer/
 ├── src/
-│   ├── telemetry/
-│   │   ├── udp_listener.py         Live PS5 UDP telemetry parser
-│   │   ├── udp_sender.py           Race simulation sender (test / demo mode)
-│   │   ├── simulator.py            Simulated telemetry (Phase 1, no networking)
-│   │   ├── telemetry_controller.py Proxy wrapper — applies pit overrides transparently
-│   │   └── pit_state_machine.py    FSM: RACING → PIT_ENTRY → PIT_STOP → PIT_EXIT
-│   ├── race_state/
-│   │   └── state_manager.py        Raw dict → typed race_state normalisation
-│   ├── events/
-│   │   └── event_detector.py       Urgency rules, SC detection, pit window logic
-│   ├── strategy/
-│   │   └── strategy_tracker.py     Proactive trigger engine (lap-by-lap evaluation)
-│   ├── communication/
-│   │   └── response_generator.py   GPT-4o-mini integration with rolling history
-│   ├── voice/
-│   │   ├── tts_engine.py           macOS `say` / pyttsx3 fallback TTS
-│   │   └── voice_input.py          Google Speech Recognition wrapper
-│   └── main.py                     Dual-thread orchestrator
-├── config/
-│   └── settings.py                 Voice, rate, model, and port configuration
-├── docs/
-│   ├── architecture.md             Annotated system architecture diagram
-│   ├── decisions.md                Architecture Decision Records (ADR-001 – ADR-012)
-│   ├── roadmap.md                  Phased development plan
-│   └── ai_context.md               Context file for AI development assistants
+│   ├── telemetry/          UDP / simulator / FastF1 / pit FSM (simulator-only)
+│   ├── race_state/         raw snapshot → typed RaceState
+│   ├── models/             RaceState, StrategyDecision, constants
+│   ├── perception/         degradation, rivals, ERS, fastest-lap window
+│   ├── strategy/           planner + trigger tracker
+│   ├── runtime/            RaceEngine tick + RadioQueue
+│   ├── communication/      intent router + GPT phrasing
+│   ├── session/            JSONL transcript
+│   ├── harness/            FastF1 / fixture compare
+│   ├── events/             legacy urgency helper (planner is authoritative)
+│   ├── voice/              TTS + listen
+│   └── main.py
 ├── tests/
-│   ├── test_telemetry.py           Simulator, state manager, event detector, FSM, controller
-│   ├── test_voice_input.py         TTS cleaning, speak(), listen() — all mocked
-│   └── test_strategy.py            StrategyTracker trigger logic and SC behaviour
-├── CHANGELOG.md                    Version history
-├── requirements.txt                Pinned dependencies
-└── .env                            API key (not committed)
+├── docs/
+├── .github/workflows/ci.yml
+├── CHANGELOG.md
+└── requirements.txt
 ```
 
 ---
@@ -346,24 +329,27 @@ The strategy engine speaks without being asked when any of these conditions are 
 | `INITIAL_BRIEF` | Lap 2 reached | Once per race |
 | `PLAN_CHANGED` | Pit window shifts by 3+ laps | Once per shift |
 | `PIT_APPROACHING` | 3 laps before planned box lap | Once per stint |
-| `PIT_NOW` | At planned pit lap, `should_pit = True` | Once per stint |
+| `PIT_NOW` | Planner boxes (tyre, undercut, or weather) | Once per stint |
 | `SC_OPPORTUNITY` | SC deployed, planner wants the stop | Once per SC period |
-| `ERS_MODE` | ERS advice changes (harvest / deploy / overtake / dump) | On change, not on balanced |
+| `VSC_OPPORTUNITY` / `SC_STAY` / `VSC_STAY` | SC/VSC evaluate-then-choose | Once per period |
+| `ERS_MODE` | ERS advice changes | On change, not on balanced |
+| `FASTEST_LAP` | Last stint, within range of session best | Once per race |
+| `PUSH_MODE` / `FUEL_SAVE` / `FINISH_RACE` | Pace, fuel, endgame | Once per stint / race |
 
 ---
 
-## Future Improvements
+## Status
 
 | Phase | Status | Goal |
 |---|---|---|
-| 1 | ✅ Complete | Simulated telemetry, GPT-4o-mini engineer, voice I/O |
-| 2 | ✅ Complete | Live UDP telemetry, pit FSM, proactive strategy engine |
-| 3 | 🔜 Next | Full event detection: VSC, DRS zones, position changes, fuel save mode |
+| 1 | ✅ Complete | Simulated telemetry, GPT engineer, voice I/O |
+| 2 | ✅ Complete | Live UDP, truthful tyres, pit FSM for simulator only |
+| 3 | ✅ Complete | VSC, DRS, position, fuel save, push, FastF1 replay, fastest lap |
 | 4 | Planned | Adaptive communication modes (analytical / alert / command) |
 | 5 | Planned | Persistent race memory across full session |
-| 6 | Planned | Push-to-talk voice, cloud TTS evaluation (ElevenLabs / Azure) |
-| 7 | Future | Dockerization and container networking for UDP |
-| 8 | Future | GitHub Actions CI/CD with test coverage reporting |
+| 6 | Planned | Push-to-talk voice, cloud TTS evaluation |
+| 7 | Out of scope | Docker / K8s — not part of this project |
+| 8 | ✅ Complete | GitHub Actions: pytest + ruff on 3.10 / 3.11 |
 
 Full phase detail in [`docs/roadmap.md`](docs/roadmap.md).
 

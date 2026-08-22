@@ -111,6 +111,14 @@ ENDGAME_LAP_THRESHOLD = 10
 ENDGAME_CRITICAL_TYRE = 15.0
 SC_MIN_TYRE_AGE = 5
 
+# --- Fastest lap (Phase 3 #7) ----------------------------------------------
+# Only call it in the last N laps, and only if we are within this many
+# seconds of the session best — or on a fresh enough set to actually take it.
+FASTEST_LAP_ENDGAME_LAPS = 10
+FASTEST_LAP_WINDOW_S = 0.40
+FASTEST_LAP_MAX_AGE = 8
+FASTEST_LAP_MIN_LIFE = 50.0
+
 # --- Fuel ------------------------------------------------------------------
 DEFAULT_FUEL_PER_LAP = 2.0
 STARTING_FUEL_KG = 105.0

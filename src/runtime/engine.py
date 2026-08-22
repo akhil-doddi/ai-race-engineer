@@ -35,6 +35,7 @@ TRIGGER_PRIORITY = {
     "FUEL_SAVE": Priority.HIGH,
     "PUSH_MODE": Priority.NORMAL,
     "ERS_MODE": Priority.NORMAL,
+    "FASTEST_LAP": Priority.NORMAL,
     "INITIAL_BRIEF": Priority.NORMAL,
     "POSITION_LOST": Priority.NORMAL,
     "POSITION_GAINED": Priority.LOW,

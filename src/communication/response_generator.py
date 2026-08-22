@@ -147,6 +147,8 @@ def fallback_line(decision: StrategyDecision | None, trigger: str) -> str:
         return "Stand by."
     if trigger == "ERS_MODE" and decision.ers:
         return decision.ers.radio_line or decision.ers.rationale.split(".")[0]
+    if trigger == "FASTEST_LAP":
+        return "Fastest lap is on. Push this lap."
     if decision.is_box_call:
         cpd = decision.compound or "the next set"
         return f"Box box box. We're going onto {cpd}."

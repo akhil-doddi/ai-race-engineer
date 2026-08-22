@@ -1,12 +1,19 @@
 # System Architecture
 
-This document describes the architecture as of v0.4. The live pipeline is:
+This document describes the architecture as of v0.4.3. The live pipeline is:
 
 Telemetry → RaceState → Perception → Planner → StrategyDecision → RadioQueue → GPT copy → TTS
 
 Live UDP and FastF1 never overlay fabricated tyre state. The planner decides; GPT phrases. See `docs/ai_context.md` for the working map.
 
-The diagrams below still describe the v0.3 thread model and UDP packet path, which remain accurate for ingestion. The 50% auto-pit path and live post-pit overlay described later in this file were removed in v0.4.
+The diagrams below still describe the v0.3 thread model and UDP packet path, which remain accurate for ingestion. These v0.3 behaviours were removed and must not be read as current:
+
+- 50% auto-pit path
+- live post-pit tyre overlay
+- SC always auto-box
+- event_detector as the pit authority
+
+Current pit authority: `StrategyPlanner` (or an explicit driver `box`). Simulator-only FSM overlay when `emulates_pits = True`.
 
 ---
 

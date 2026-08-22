@@ -129,3 +129,74 @@ class TestCandidates:
         d = planner.evaluate(state, make_deg(left=25, rate=0.05))
         assert d.action in (Action.STAY_OUT, Action.OVERCUT, Action.PIT_WINDOW)
         assert d.action != Action.PIT_NOW
+
+
+class TestWeatherPit:
+    def test_slicks_in_heavy_rain_box_for_wet(self):
+        planner = StrategyPlanner()
+        state = make_state(
+            compound="Medium", age=3, life=94.0, laps_remaining=30, lap=8,
+            weather=WeatherState(condition="heavy_rain", raining=True),
+        )
+        d = planner.evaluate(state, make_deg(left=25, rate=0.05))
+        assert d.action == Action.PIT_NOW
+        assert d.compound == "Wet"
+        assert "rain" in d.rationale.lower() or "wet" in d.rationale.lower()
+
+    def test_slicks_in_light_rain_box_for_inter(self):
+        planner = StrategyPlanner()
+        state = make_state(
+            compound="Soft", age=6, life=80.0, laps_remaining=25, lap=12,
+            weather=WeatherState(condition="light_rain", raining=True),
+        )
+        d = planner.evaluate(state, make_deg())
+        assert d.action == Action.PIT_NOW
+        assert d.compound == "Inter"
+
+    def test_already_on_inter_in_light_rain_does_not_box(self):
+        planner = StrategyPlanner()
+        state = make_state(
+            compound="Inter", age=4, life=90.0, laps_remaining=25, lap=10,
+            weather=WeatherState(condition="light_rain", raining=True),
+        )
+        d = planner.evaluate(state, make_deg(left=18, rate=0.06))
+        assert d.action != Action.PIT_NOW
+
+    def test_wets_in_the_dry_box_off(self):
+        planner = StrategyPlanner()
+        state = make_state(
+            compound="Wet", age=5, life=80.0, laps_remaining=28, lap=15,
+            weather=WeatherState(condition="clear", raining=False),
+        )
+        d = planner.evaluate(state, make_deg())
+        assert d.action == Action.PIT_NOW
+        assert d.compound in ("Soft", "Medium", "Hard")
+
+    def test_rain_in_last_two_laps_does_not_box(self):
+        planner = StrategyPlanner()
+        state = make_state(
+            compound="Medium", age=20, life=40.0, laps_remaining=2, lap=51,
+            weather=WeatherState(condition="heavy_rain", raining=True),
+        )
+        d = planner.evaluate(state, make_deg())
+        assert d.action != Action.PIT_NOW
+
+    def test_weather_pit_radio_is_box_not_plan_changed(self):
+        from src.strategy.strategy_tracker import StrategyTracker
+        from tests.test_strategy import _event, _race_state
+
+        tracker = StrategyTracker()
+        tracker._initial_brief_done = True
+        tracker.planned_pit_lap = 28
+        planner = StrategyPlanner()
+        state = make_state(
+            compound="Medium", age=3, life=94.0, laps_remaining=30, lap=12,
+            weather=WeatherState(condition="heavy_rain", raining=True),
+        )
+        d = planner.evaluate(state, make_deg(left=25, rate=0.05))
+        triggers = tracker.evaluate(
+            _race_state({"lap": 12, "laps_remaining": 30, "track_status": "green"}),
+            _event(), d,
+        )
+        assert "PIT_NOW" in triggers
+        assert "PLAN_CHANGED" not in triggers

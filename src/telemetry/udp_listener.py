@@ -181,6 +181,7 @@ class UDPTelemetryListener:
             "wear_rr":        0.0,
             "tyre_temps":     None,
             "rivals":         [],
+            "session_fastest_lap": None,
         }
 
         # Per-car cache used to build the rivals list (index → dict).
@@ -432,6 +433,14 @@ class UDPTelemetryListener:
 
         rivals.sort(key=lambda r: r["position"])
 
+        completed_laps_ms = [
+            entry[0] for entry in all_laps
+            if entry is not None and entry[0] > 0
+        ]
+        session_fl = (
+            round(min(completed_laps_ms) / 1000.0, 3) if completed_laps_ms else None
+        )
+
         # Format last lap time as M:SS.mmm (only if a lap has been completed)
         if last_lap_ms > 0:
             last_lap_secs = last_lap_ms / 1000.0
@@ -472,6 +481,7 @@ class UDPTelemetryListener:
             self.data["num_pit_stops"]  = int(num_pit_stops)
             self.data["pit_this_lap"]   = pit_this_lap
             self.data["rivals"]         = rivals
+            self.data["session_fastest_lap"] = session_fl
 
     def _parse_car_telemetry(self, data: bytes, player_idx: int):
         """

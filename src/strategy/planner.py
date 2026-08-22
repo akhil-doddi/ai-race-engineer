@@ -115,6 +115,11 @@ class StrategyPlanner:
 
         candidates: list[Candidate] = []
 
+        # --- Weather: slicks in rain / wets in dry is a pit, not a debate --
+        weather_call = self._weather_decision(state, deg, picture, pit_loss, next_cpd)
+        if weather_call is not None:
+            return weather_call
+
         # --- Endgame: track position unless the tyre is actually dead ------
         if remaining <= ENDGAME_LAP_THRESHOLD and state.tyres.life_remaining >= ENDGAME_CRITICAL_TYRE \
                 and not state.track.safety_car:
@@ -384,6 +389,54 @@ class StrategyPlanner:
             threat_car=_label(picture.threat),
         ), state, picture)
 
+    def _weather_decision(
+        self,
+        state: RaceState,
+        deg: DegEstimate,
+        picture: RivalPicture,
+        pit_loss: float,
+        next_cpd: str,
+    ) -> StrategyDecision | None:
+        """Box for the compound the track actually needs. Remaining-time is irrelevant."""
+        if state.laps_remaining <= 2:
+            return None
+        current = state.tyres.compound
+        slicks = current in ("Soft", "Medium", "Hard", "Unknown")
+        wets = current in ("Inter", "Intermediate", "Wet")
+        need_wet = state.weather.wet_track and slicks
+        need_dry = (
+            (not state.weather.wet_track)
+            and wets
+            and state.weather.condition in ("clear", "light_cloud", "overcast")
+        )
+        if not need_wet and not need_dry:
+            return None
+        pit = self._pit_candidate(
+            state, deg, picture, pit_loss, next_cpd, in_laps=0, action=Action.PIT_NOW,
+        )
+        if need_wet:
+            pit.rationale = (
+                f"Track is {state.weather.condition} — box for {next_cpd}. "
+                f"{current}s will not work in this."
+            )
+        else:
+            pit.rationale = (
+                f"Track is dry — box off {current} onto {next_cpd}."
+            )
+        self.plan.planned_pit_lap = state.lap
+        self.plan.planned_compound = next_cpd
+        return self._finish(StrategyDecision(
+            action=Action.PIT_NOW,
+            rationale=pit.rationale,
+            compound=next_cpd,
+            pit_lap=state.lap,
+            confidence=0.9,
+            mode=RaceMode.SURVIVE if need_wet else RaceMode.NOMINAL,
+            candidates=[pit],
+            plan=self.plan,
+            target_car=_label(picture.target),
+            threat_car=_label(picture.threat),
+        ), state, picture)
 
     def _finish(
         self, decision: StrategyDecision, state: RaceState, picture: RivalPicture,

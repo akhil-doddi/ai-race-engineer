@@ -28,9 +28,10 @@
 - `src/telemetry/pit_state_machine.py` — FSM (RACING → PIT_ENTRY → PIT_STOP → PIT_EXIT → RACING)
 - `src/telemetry/telemetry_controller.py` — wrapper that applies pit overrides transparently
 - `src/strategy/strategy_tracker.py` — proactive trigger engine (INITIAL_BRIEF, PLAN_CHANGED, PIT_APPROACHING, PIT_NOW, SC_OPPORTUNITY)
-- Safety car detection via weather byte in session packet; single prompt per SC period
-- Post-pit persistent tyre overrides — AI sees fresh rubber data after every stop
-- Auto-pit trigger at 50% tyre life; resets correctly between stints
+- Safety car detection via `safetyCarStatus` at the correct PacketSessionData offset
+- Truthful live tyres — UDP never overlays fabricated post-pit state
+- Pit FSM overlay only for the Python simulator (`emulates_pits = True`)
+- One pit-decision path: the planner (or an explicit driver `box`) — the 50% auto-pit path is gone
 - macOS TTS fixed — replaced pyttsx3 (thread-unsafe) with `say` subprocess
 - Two-thread architecture — proactive monitor (1s poll) + reactive main thread
 - Strategy tracker guards — no duplicate BOX calls, no triggers while pitting
@@ -44,26 +45,19 @@
 
 ---
 
-## Phase 3 — Full Event Detection 🔄 In Progress
+## Phase 3 — Full Event Detection ✅ Complete
 
-**Goal:** Expand `event_detector.py` into a comprehensive race event system.
+**Goal:** Expand event coverage without giving the event detector authority over the pit call.
 
-**Delivered so far:**
+**Delivered:**
 - ✅ **#1 — Endgame race strategy** (v0.3.1) — final 10 laps suppress pit calls; `ENDGAME_MANAGE` trigger
 - ✅ **#2 — FINISH_RACE trigger** (v0.3.2) — cancels planned pit windows that arrive in endgame phase
 - ✅ **#3 — Position, DRS, Fuel triggers** (v0.3.0) — `POSITION_GAINED`, `POSITION_LOST`, `DRS_ENABLED`, `FUEL_SAVE`
-- ✅ **#4 — Gap alert cooldown** (v0.3.3) — 3-lap cooldown on gap alerts; cooldown gates the speak decision, not urgency calculation
-- ✅ **#5 — VSC + Real PS5 SC detection** (v0.3.4):
-  - `safetyCarStatus` read from correct byte offset in PacketSessionData (not weather byte hack)
-  - VSC as distinct state with conditional pit logic (only pit if near window OR tyre < 35%)
-  - `VSC_OPPORTUNITY` trigger — always advisory, never auto-pits
-  - `SC_OPPORTUNITY` — full pit call, auto-pits the car
-  - `udp_sender.py` test windows: VSC laps 3–9, full SC laps 33–43, randomised each run
-
-**Remaining:**
-- ✅ **#6 — Push mode** (v0.3.5) — rolling 3-lap gap_ahead buffer in strategy_tracker; fires `PUSH_MODE` when gap closes consistently (all 3 readings decreasing, total >= 0.3s). SC buffer flush prevents false alerts on restarts. Once per stint.
-- ✅ **FastF1 historical replay** (v0.3.6) — `src/telemetry/fastf1_replay.py`; any completed race from ~2018, any driver on the grid. Same `get_snapshot()` interface as UDP. Provides `session_fastest_lap` (rolling best from all 20 drivers) and `pit_this_lap` (TyreLife-drop pit detection) — data foundation for #7.
-- 🔜 **#7 — Fastest lap opportunity** — detect when driver can set fastest lap (fresh tyres, within range of current FL, last stint). `session_fastest_lap` already flowing through state_manager from FastF1 replay.
+- ✅ **#4 — Gap alert cooldown** (v0.3.3) — 3-lap cooldown on gap alerts
+- ✅ **#5 — VSC + Real PS5 SC detection** (v0.3.4) — evaluate-then-choose, never auto-box
+- ✅ **#6 — Push mode** (v0.3.5) — rolling 3-lap gap_ahead buffer
+- ✅ **FastF1 historical replay** (v0.3.6)
+- ✅ **#7 — Fastest lap opportunity** (v0.4.3) — last stint, within 0.4s of session best (UDP grid min last-lap, or FastF1). No session best → silent. Simulator does not invent one.
 
 ---
 
@@ -125,12 +119,9 @@ race_memory = {
 
 ---
 
-## Phase 8 — CI/CD and Cloud Deployment
+## Phase 8 — CI/CD ✅ Tests + lint
 
-**Goal:** Automated testing and deployment pipeline.
+**Delivered:**
+- GitHub Actions: pytest + ruff on Python 3.10 and 3.11 (`/.github/workflows/ci.yml`)
 
-**Tasks:**
-- GitHub Actions workflow for automated tests on every push
-- Linting (flake8 / ruff) enforced in CI
-- Test coverage reporting
-- Optional: deploy to cloud VM for remote access during LAN play
+**Not in scope:** coverage gates, cloud VM deploy, Docker. The original spec excluded K8s/dashboards; CI is the tests.

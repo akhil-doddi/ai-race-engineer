@@ -243,3 +243,19 @@ Understanding the reasoning helps future contributors maintain the system's inte
 **What we still do not invent:** per-corner harvest maps, a joule remaining-time model, FastF1 ERS, or treating mode 0 as a real "harvest" button. Mode 0 is "none".
 
 ---
+
+## ADR-022: Weather Compounds Are a Pit Call
+
+**Decision:** Slicks in rain (or wets in the dry) return `PIT_NOW` onto the compound `pick_next_compound` already chose. Remaining-time is not consulted. Last two laps stay out.
+
+**Why not a candidate score:** Remaining-time on Mediums in a storm is a fiction — we do not have a wet pace model. The call is "the track needs a different tyre", not "the stop is 1.2s cheaper".
+
+---
+
+## ADR-023: Fastest Lap Needs a Real Session Best
+
+**Decision:** `FASTEST_LAP` fires once in the last 10 laps when `session_fastest_lap` exists and we are within 0.4s of it, or on a fresh enough set. UDP takes the min last-lap of all 22 cars. FastF1 already computed a rolling grid best. Simulator has no grid — the field stays `None` and we stay silent.
+
+**Why not invent a target:** A made-up 1:32.000 is not a fastest-lap call. No data → no radio.
+
+---
