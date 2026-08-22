@@ -151,7 +151,7 @@ class StrategyTracker:
         self._gap_buffer_sc_tainted: bool = False
         self._push_mode_called: bool = False
 
-    def evaluate(self, race_state: dict, event: dict) -> list[str]:
+    def evaluate(self, race_state: dict, event: dict, decision=None) -> list[str]:
         """
         Evaluate the current race situation and return a list of trigger names.
         Call this every loop BEFORE asking for driver input.
@@ -204,6 +204,13 @@ class StrategyTracker:
             self.planned_pit_lap = new_plan
             self._last_spoken_lap = current_lap
             return ["INITIAL_BRIEF"]
+
+        # Planner-authoritative path. When a StrategyDecision is provided, pit /
+        # stay / SC / push / fuel come from the model, not from lookup tables.
+        if decision is not None:
+            return self._evaluate_from_decision(
+                race_state, event, decision, current_lap, current_position, new_plan,
+            )
 
         # ── TRIGGER 1b: Safety car pit opportunity ───────────────────────────
         # This trigger is independent of tyre life calculations.
@@ -620,6 +627,101 @@ class StrategyTracker:
         self._prev_planned_pit_lap = None
         self._last_spoken_lap = -1
 
+    def _evaluate_from_decision(
+        self, race_state, event, decision, current_lap, current_position, new_plan,
+    ) -> list[str]:
+        from src.models.decisions import Action, RaceMode
+
+        sc_active = event.get("safety_car", False) or race_state.get("track_status") in (
+            "safety_car", "virtual_safety_car",
+        )
+        self.safety_car_active = sc_active
+        if not sc_active:
+            self._sc_pit_called = False
+            self._vsc_called = False
+        self.pit_prompted_during_sc = self._sc_pit_called
+
+        if decision.pit_lap:
+            if self.planned_pit_lap is not None and abs(decision.pit_lap - self.planned_pit_lap) >= 3:
+                if event.get("race_phase", "mid") != "endgame":
+                    self._prev_planned_pit_lap = self.planned_pit_lap
+                    self.planned_pit_lap = decision.pit_lap
+                    self._last_spoken_lap = current_lap
+                    return ["PLAN_CHANGED"]
+            self.planned_pit_lap = decision.pit_lap
+
+        action = decision.action
+        triggers: list[str] = []
+
+        if sc_active:
+            if action in (Action.SC_PIT, Action.VSC_PIT) and not self._sc_pit_called:
+                self._sc_pit_called = True
+                self.pit_prompted_during_sc = True
+                self._last_spoken_lap = current_lap
+                return ["SC_OPPORTUNITY" if action == Action.SC_PIT else "VSC_OPPORTUNITY"]
+            if action in (Action.SC_STAY, Action.VSC_STAY) and not self._vsc_called:
+                self._vsc_called = True
+                self._last_spoken_lap = current_lap
+                return ["SC_STAY" if action == Action.SC_STAY else "VSC_STAY"]
+            return []
+
+        if action == Action.FINISH and not self._finish_race_called:
+            self._finish_race_called = True
+            self._last_spoken_lap = current_lap
+            return ["FINISH_RACE"]
+
+        if action in (Action.PIT_NOW, Action.UNDERCUT) and not self._pit_called:
+            self._pit_called = True
+            self._last_spoken_lap = current_lap
+            return ["PIT_NOW"]
+
+        if action == Action.PIT_WINDOW and not self._approaching_called:
+            if self.planned_pit_lap and current_lap >= self.planned_pit_lap - 3:
+                self._approaching_called = True
+                self._last_spoken_lap = current_lap
+                return ["PIT_APPROACHING"]
+
+        if decision.mode == RaceMode.FUEL_SAVE and not self._fuel_save_called:
+            self._fuel_save_called = True
+            self._last_spoken_lap = current_lap
+            return ["FUEL_SAVE"]
+
+        if decision.mode == RaceMode.PUSH and not self._push_mode_called:
+            self._push_mode_called = True
+            self._last_spoken_lap = current_lap
+            return ["PUSH_MODE"]
+
+        if action == Action.CONSERVE and not self._endgame_manage_called:
+            if event.get("endgame_override") or decision.mode.value == "SURVIVE":
+                self._endgame_manage_called = True
+                self._last_spoken_lap = current_lap
+                return ["ENDGAME_MANAGE"]
+
+        # Informational: position / DRS still fire when the lap is otherwise quiet.
+        if (self._last_position is not None
+                and current_position != self._last_position
+                and current_lap >= 3
+                and not sc_active
+                and not self._pit_called):
+            self._prev_position = self._last_position
+            self._last_spoken_lap = current_lap
+            self._last_position = current_position
+            return ["POSITION_GAINED" if current_position < self._prev_position else "POSITION_LOST"]
+
+        current_drs = race_state.get("drs", False)
+        if (current_drs and not self._last_drs and not self._drs_enabled_announced
+                and current_lap >= 3 and not sc_active):
+            self._drs_enabled_announced = True
+            self._last_spoken_lap = current_lap
+            self._last_drs = current_drs
+            self._last_position = current_position
+            return ["DRS_ENABLED"]
+
+        self.planned_pit_lap = new_plan if self.planned_pit_lap is None else self.planned_pit_lap
+        self._last_position = current_position
+        self._last_drs = current_drs
+        return triggers
+
     # -----------------------------------------------------------------------
     # Prompt builders — these are the instructions sent to the AI for each
     # proactive trigger. They are tight, specific, and radio-style.
@@ -685,6 +787,13 @@ class StrategyTracker:
             )
 
 
+        elif trigger == "SC_STAY":
+            return (
+                f"[ENGINEER BRIEFING] Safety car is out on lap {lap}. "
+                f"We are staying out — tyres at {life:.0f}% on {compound}, track position is the play. "
+                f"1-2 sentences. Calm radio: stay out, hold the delta."
+            )
+
         elif trigger == "SC_OPPORTUNITY":
             return (
                 f"[ENGINEER BRIEFING] Safety car is deployed on lap {lap}. "
@@ -716,6 +825,13 @@ class StrategyTracker:
                 f"opportunity than a full safety car. "
                 f"{pit_advice} "
                 f"2 sentences maximum. Calm, measured radio style."
+            )
+
+        elif trigger == "VSC_STAY":
+            return (
+                f"[ENGINEER BRIEFING] Virtual safety car on lap {lap}. "
+                f"Stay out. Tyres {compound} at {life:.0f}% — a VSC stop still costs track position. "
+                f"1-2 sentences. Hold the delta."
             )
 
         elif trigger == "ENDGAME_MANAGE":
