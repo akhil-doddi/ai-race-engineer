@@ -1,0 +1,136 @@
+"""
+Shared racing constants.
+
+WHY ONE FILE:
+Compound stint tables, pit loss, and weather maps were duplicated across
+simulator, udp_sender, fastf1_replay, and event_detector with slightly
+different numbers. Strategy must use a single source of truth.
+"""
+
+from __future__ import annotations
+
+# --- Tyres -----------------------------------------------------------------
+# Maximum useful stint length. Used only as a fallback when we do not yet
+# have enough in-stint lap times to estimate degradation from data.
+COMPOUND_MAX_LAPS: dict[str, int] = {
+    "Soft": 22,
+    "Medium": 35,
+    "Hard": 50,
+    "Inter": 30,
+    "Intermediate": 30,
+    "Wet": 25,
+    "Unknown": 35,
+}
+
+# Expected "natural" pit window (laps) — prior only, not a decision.
+COMPOUND_PIT_WINDOW: dict[str, int] = {
+    "Soft": 15,
+    "Medium": 25,
+    "Hard": 38,
+    "Inter": 22,
+    "Intermediate": 22,
+    "Wet": 18,
+    "Unknown": 25,
+}
+
+# Fallback deg (seconds of lap-time loss per lap of tyre age) when we have
+# no observed pace data yet. These are conservative priors, not the model.
+COMPOUND_DEG_PRIOR_S: dict[str, float] = {
+    "Soft": 0.11,
+    "Medium": 0.07,
+    "Hard": 0.04,
+    "Inter": 0.06,
+    "Intermediate": 0.06,
+    "Wet": 0.08,
+    "Unknown": 0.07,
+}
+
+# Compound rotation preference when the planner must pick a next set.
+NEXT_COMPOUND: dict[str, str] = {
+    "Soft": "Medium",
+    "Medium": "Hard",
+    "Hard": "Medium",
+    "Inter": "Inter",
+    "Intermediate": "Intermediate",
+    "Wet": "Wet",
+}
+
+# Visual compound IDs in F1 24 UDP.
+TYRE_COMPOUND_MAP: dict[int, str] = {
+    16: "Soft",
+    17: "Medium",
+    18: "Hard",
+    7: "Inter",
+    8: "Wet",
+}
+
+# --- Pit loss --------------------------------------------------------------
+# Time lost vs a racing lap to enter, stop, and rejoin. Track-specific
+# values beat the default when we know the circuit.
+DEFAULT_PIT_LOSS_S = 21.5
+TRACK_PIT_LOSS_S: dict[str, float] = {
+    "monaco": 24.5,
+    "monza": 19.5,
+    "monza circuit": 19.5,
+    "italian grand prix": 19.5,
+    "silverstone": 21.0,
+    "spa": 22.5,
+    "spa-francorchamps": 22.5,
+    "hungaroring": 21.5,
+    "singapore": 23.5,
+    "bahrain": 21.0,
+    "catalunya": 21.5,
+    "barcelona": 21.5,
+    "suzuka": 22.0,
+    "interlagos": 20.5,
+    "austin": 21.5,
+    "jeddah": 22.0,
+    "miami": 21.5,
+    "las vegas": 20.0,
+    "yas marina": 21.0,
+    "imola": 22.0,
+    "zandvoort": 21.0,
+    "baku": 20.5,
+    "melbourne": 21.0,
+    "shanghai": 21.5,
+    "montreal": 18.5,
+    "red bull ring": 19.5,
+    "spielberg": 19.5,
+    "mexico": 21.5,
+    "losail": 22.0,
+    "qatar": 22.0,
+}
+
+# Under SC the field is bunched and lost time is mostly the stationary stop.
+SC_PIT_LOSS_FACTOR = 0.18
+# VSC reduces speed everywhere; the stop still costs track position.
+VSC_PIT_LOSS_FACTOR = 0.55
+
+# --- Race phase ------------------------------------------------------------
+ENDGAME_LAP_THRESHOLD = 10
+ENDGAME_CRITICAL_TYRE = 15.0
+SC_MIN_TYRE_AGE = 5
+
+# --- Fuel ------------------------------------------------------------------
+DEFAULT_FUEL_PER_LAP = 2.0
+STARTING_FUEL_KG = 105.0
+
+# --- Weather (F1 24 PacketSessionData weather byte) ------------------------
+WEATHER_MAP: dict[int, str] = {
+    0: "clear",
+    1: "light_cloud",
+    2: "overcast",
+    3: "light_rain",
+    4: "heavy_rain",
+    5: "storm",
+}
+
+# --- UDP -------------------------------------------------------------------
+UDP_HEADER_FMT = "<HBBBBBQfIIBB"
+UDP_HEADER_SIZE = 29
+PACKET_ID_SESSION = 1
+PACKET_ID_LAP_DATA = 2
+PACKET_ID_CAR_TELEMETRY = 6
+PACKET_ID_CAR_STATUS = 7
+PACKET_ID_CAR_DAMAGE = 10
+PACKET_ID_SESSION_HISTORY = 11

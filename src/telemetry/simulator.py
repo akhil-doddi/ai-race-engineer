@@ -44,6 +44,8 @@ class TelemetrySimulator:
 
     def __init__(self):
         self.running = False
+        self.emulates_pits = True
+        self.source_name = "simulator"
 
         # --- Safety car timing (decided at race start, unknown to AI) ---
         self._sc_deploy_lap = random.randint(15, 28)
@@ -72,6 +74,7 @@ class TelemetrySimulator:
 
             # Lap timing
             "last_lap_time":    self._fmt_laptime(BASE_LAP_TIME),
+            "last_lap_seconds": BASE_LAP_TIME,
             "best_lap_time":    self._fmt_laptime(BASE_LAP_TIME),
             "lap_delta":        "+0.000",
 
@@ -79,9 +82,12 @@ class TelemetrySimulator:
             "speed":            220,
             "gear":             5,
             "drs":              False,
-
-            # Track condition — GREEN normally, SAFETY_CAR during SC period
             "track_status":     "green",
+            "source":           "simulator",
+            "pit_status":       0,
+            "num_pit_stops":    0,
+            "weather":          "clear",
+            "raining":          False,
         }
 
     # -----------------------------------------------------------------------
@@ -202,6 +208,7 @@ class TelemetrySimulator:
             # ── Lap time ──────────────────────────────────────────────────
             lap_secs = self._calculate_lap_time()
             self.data["last_lap_time"] = self._fmt_laptime(lap_secs)
+            self.data["last_lap_seconds"] = lap_secs
 
             # Track personal best
             best_secs = self._parse_laptime(self.data["best_lap_time"])
@@ -236,7 +243,7 @@ class TelemetrySimulator:
             # ── Instantaneous car state ────────────────────────────────────
             self.data["speed"] = random.randint(180, 320)
             self.data["gear"]  = random.randint(3, 8)
-            self.data["drs"]   = random.choice([True, False])
+            self.data["drs"]   = bool(self.data["gap_ahead"] < 1.0 and random.random() < 0.4)
 
             time.sleep(5)
 
@@ -256,4 +263,24 @@ class TelemetrySimulator:
         Return a frozen copy of the current telemetry state.
         Returns a copy so consumers always get a consistent snapshot.
         """
-        return self.data.copy()
+        snap = self.data.copy()
+        # Synthetic nearest-car rivals so the planner has a picture even
+        # without a 20-car UDP grid.
+        pos = snap["position"]
+        rivals = []
+        if pos > 1 and snap.get("gap_ahead", 0) > 0:
+            rivals.append({
+                "position": pos - 1,
+                "gap_to_us": -abs(snap["gap_ahead"]),
+                "compound": snap.get("tire_compound"),
+                "tyre_age": max(0, snap.get("tire_age_laps", 0) + 3),
+            })
+        if snap.get("gap_behind", 0) > 0:
+            rivals.append({
+                "position": pos + 1,
+                "gap_to_us": abs(snap["gap_behind"]),
+                "compound": snap.get("tire_compound"),
+                "tyre_age": max(0, snap.get("tire_age_laps", 0) - 2),
+            })
+        snap["rivals"] = rivals
+        return snap

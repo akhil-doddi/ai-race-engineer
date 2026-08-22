@@ -53,6 +53,7 @@ import fastf1
 import pandas as pd
 
 from config.settings import BASE_LAP_TIME
+from src.models.constants import COMPOUND_MAX_LAPS as _COMPOUND_MAX_TITLE, STARTING_FUEL_KG
 
 # ---------------------------------------------------------------------------
 # FastF1 cache — stores downloaded session data to avoid re-downloading
@@ -77,31 +78,29 @@ COMPOUND_DISPLAY = {
 }
 
 # Expected maximum stint length per compound (for tyre life % estimation).
-# These match event_detector.py's pit_window_age table plus a buffer.
-COMPOUND_MAX_LAPS = {
-    "SOFT":         22,
-    "MEDIUM":       35,
-    "HARD":         50,
-    "INTERMEDIATE": 30,
-    "WET":          25,
-    "UNKNOWN":      35,
-}
+# Title-case constants are mapped to FastF1's uppercase compound names.
+COMPOUND_MAX_LAPS = {k.upper(): v for k, v in _COMPOUND_MAX_TITLE.items()}
 
-# FastF1 TrackStatus code → our track_status string.
-# FastF1 codes (as single-char strings): 1=clear, 2=yellow, 4=SC, 5=red/SC,
-# 6=VSC deployed, 7=VSC ending (still VSC speed).
-TRACK_STATUS_MAP = {
-    "1": "green",
-    "2": "green",               # Yellow: localised, not a strategy event
-    "4": "safety_car",
-    "5": "safety_car",          # Red flag / SC combination
-    "6": "virtual_safety_car",
-    "7": "virtual_safety_car",  # VSC ending — car still behind VSC
-}
+# FastF1 TrackStatus is often concatenated ("14", "26", "67").
+# A full-string lookup misses SC/VSC. Inspect each character with priority.
+TRACK_STATUS_PRIORITY = (
+    ("4", "safety_car"),
+    ("5", "safety_car"),
+    ("6", "virtual_safety_car"),
+    ("7", "virtual_safety_car"),
+    ("2", "yellow"),
+    ("1", "green"),
+)
 
-# Estimated race-start fuel load in kg.
-# Real F1 cars typically carry 100–110kg depending on circuit.
-STARTING_FUEL_KG = 105.0
+
+def parse_track_status(raw) -> str:
+    codes = set(str(raw or "1").strip())
+    for token, label in TRACK_STATUS_PRIORITY:
+        if token in codes:
+            return label
+    return "green"
+
+# Estimated race-start fuel load lives in src.models.constants.STARTING_FUEL_KG.
 
 
 # ---------------------------------------------------------------------------
@@ -127,6 +126,9 @@ class FastF1Replay:
 
     def __init__(self):
         self.running        = False
+        self.emulates_pits  = False
+        self.source_name    = "fastf1"
+        self.track_name     = None
         self._laps_list     = []        # list of raw dicts, one per lap
         self._current_idx   = 0
         self._lock          = threading.Lock()
@@ -166,12 +168,16 @@ class FastF1Replay:
         session = fastf1.get_session(year, event, "R")
         session.load(
             laps=True,
-            telemetry=False,    # per-sample telemetry — not needed, too large
-            weather=False,
+            telemetry=False,
+            weather=True,
             messages=False,
         )
 
         total_laps = int(session.laps["LapNumber"].max())
+        try:
+            self.track_name = str(session.event["EventName"])
+        except Exception:
+            self.track_name = str(event)
 
         # Build a running fastest lap for every lap (all 20 drivers combined).
         # Gives the AI the context to eventually fire a fastest-lap trigger.
@@ -233,11 +239,20 @@ class FastF1Replay:
             fuel_remaining = max(0.0, STARTING_FUEL_KG - (lap_n * fuel_per_lap))
 
             # ── Gaps ─────────────────────────────────────────────────────────
-            gap_ahead, gap_behind = all_gaps.get(lap_n, (2.0, 2.0))
+            gap_ahead, gap_behind = all_gaps.get(lap_n, (0.0, 0.0))
+            if position <= 1:
+                gap_ahead = 0.0
+
+            rivals = _rivals_for_lap(session.laps, driver_abbr, lap_n, position)
 
             # ── Track status ─────────────────────────────────────────────────
             ts_raw       = str(row.get("TrackStatus", "1")).strip()
-            track_status = TRACK_STATUS_MAP.get(ts_raw, "green")
+            track_status = parse_track_status(ts_raw)
+
+            # Weather at this lap, if FastF1 provided it.
+            weather_cond, raining, track_temp, air_temp = _weather_at_lap(
+                session, row,
+            )
 
             # ── Speed ────────────────────────────────────────────────────────
             speed = int(row["SpeedST"]) if not pd.isna(row.get("SpeedST", float("nan"))) else 0
@@ -255,15 +270,23 @@ class FastF1Replay:
                 "fuel":                   round(fuel_remaining, 1),
                 "fuel_per_lap":           fuel_per_lap,
                 "last_lap_time":          _fmt_laptime(lap_time_secs),
+                "last_lap_seconds":       lap_time_secs,
                 "best_lap_time":          _fmt_laptime(best_secs_now),
                 "lap_delta":              delta_str,
                 "speed":                  speed,
-                "gear":                   0,     # not available per-lap in FastF1
-                "drs":                    False,  # not available per-lap in FastF1
+                "gear":                   0,
+                "drs":                    False,
                 "track_status":           track_status,
-                # Extra context fields consumed downstream
                 "pit_this_lap":           pit_this_lap,
                 "session_fastest_lap":    session_fl_by_lap.get(lap_n),
+                "source":                 "fastf1",
+                "track_name":             self.track_name,
+                "weather":                weather_cond,
+                "raining":                raining,
+                "track_temp":             track_temp,
+                "air_temp":               air_temp,
+                "rivals":                 rivals,
+                "pit_status":             1 if pit_this_lap else 0,
             })
 
         self._laps_list = laps_list
@@ -439,25 +462,91 @@ def _compute_gaps(
 
         same_lap = laps[laps["LapNumber"] == lap_n]
 
-        # Gap ahead (position - 1)
+        # Gap ahead (position - 1). P1 has nobody ahead — 0.0, never a fake 2.5s.
         ahead_df = same_lap[same_lap["Position"] == pos - 1]
-        if not ahead_df.empty:
-            gap_ahead = abs(t_us - ahead_df.iloc[0]["time_s"])
-            gap_ahead = min(gap_ahead, 60.0)   # cap — pit-stop laps can spike
+        if pos <= 1 or ahead_df.empty:
+            gap_ahead = 0.0
         else:
-            gap_ahead = 2.5   # no car ahead (we're leading) or data missing
+            gap_ahead = abs(t_us - ahead_df.iloc[0]["time_s"])
+            gap_ahead = min(gap_ahead, 60.0)
 
         # Gap behind (position + 1)
         behind_df = same_lap[same_lap["Position"] == pos + 1]
-        if not behind_df.empty:
+        if behind_df.empty:
+            gap_behind = 0.0
+        else:
             gap_behind = abs(t_us - behind_df.iloc[0]["time_s"])
             gap_behind = min(gap_behind, 60.0)
-        else:
-            gap_behind = 2.5
 
         gaps[lap_n] = (round(gap_ahead, 2), round(gap_behind, 2))
 
     return gaps
+
+
+def _rivals_for_lap(all_laps, driver_abbr: str, lap_n: int, our_pos: int) -> list[dict]:
+    """Build rival rows (compound, age, gap) for one lap of a FastF1 session."""
+    needed = ["Driver", "LapNumber", "Position", "Compound", "TyreLife", "Time", "LapTime"]
+    cols = [c for c in needed if c in all_laps.columns]
+    laps = all_laps[cols].copy()
+    laps = laps[laps["LapNumber"] == lap_n].dropna(subset=["Position"])
+    our = laps[laps["Driver"] == driver_abbr]
+    if our.empty or "Time" not in laps.columns:
+        return []
+    our_t = our.iloc[0].get("Time")
+    our_s = our_t.total_seconds() if hasattr(our_t, "total_seconds") else None
+    rivals = []
+    for _, row in laps.iterrows():
+        if row["Driver"] == driver_abbr:
+            continue
+        pos = int(row["Position"])
+        t = row.get("Time")
+        t_s = t.total_seconds() if hasattr(t, "total_seconds") else None
+        if our_s is not None and t_s is not None:
+            gap = round(t_s - our_s, 2)  # negative = ahead
+        else:
+            gap = -abs(pos - our_pos) if pos < our_pos else abs(pos - our_pos)
+        cpd = str(row.get("Compound") or "UNKNOWN").upper()
+        age = int(row["TyreLife"]) if not pd.isna(row.get("TyreLife", float("nan"))) else None
+        lt = row.get("LapTime")
+        lt_s = lt.total_seconds() if hasattr(lt, "total_seconds") else None
+        rivals.append({
+            "position": pos,
+            "gap_to_us": gap,
+            "compound": COMPOUND_DISPLAY.get(cpd, "Medium"),
+            "tyre_age": age,
+            "last_lap_seconds": lt_s,
+            "driver": str(row["Driver"]),
+            "in_pits": False,
+        })
+    rivals.sort(key=lambda r: r["position"])
+    return rivals
+
+
+def _weather_at_lap(session, lap_row) -> tuple[str, bool, float | None, float | None]:
+    """Nearest weather sample for this lap. Honest: unknown if FastF1 has none."""
+    try:
+        w = session.weather_data
+    except Exception:
+        return "clear", False, None, None
+    if w is None or len(w) == 0:
+        return "clear", False, None, None
+    try:
+        t = lap_row.get("Time")
+        if t is not None and "Time" in w.columns:
+            idx = (w["Time"] - t).abs().idxmin()
+            sample = w.loc[idx]
+        else:
+            sample = w.iloc[0]
+        raining = bool(sample.get("Rainfall", False))
+        track_temp = float(sample["TrackTemp"]) if "TrackTemp" in sample and not pd.isna(sample["TrackTemp"]) else None
+        air_temp = float(sample["AirTemp"]) if "AirTemp" in sample and not pd.isna(sample["AirTemp"]) else None
+        if raining:
+            cond = "light_rain"
+        else:
+            cond = "clear"
+        return cond, raining, track_temp, air_temp
+    except Exception:
+        return "clear", False, None, None
 
 
 def _compute_running_fastest_lap(
@@ -546,14 +635,15 @@ def _default_snapshot() -> dict:
         "total_laps":           50,
         "laps_remaining":       49,
         "position":             10,
-        "gap_ahead":            2.0,
-        "gap_behind":           2.0,
+        "gap_ahead":            0.0,
+        "gap_behind":           0.0,
         "tire_compound":        "Medium",
         "tire_wear":            100.0,
         "tire_age_laps":        0,
         "fuel":                 STARTING_FUEL_KG,
         "fuel_per_lap":         2.1,
         "last_lap_time":        _fmt_laptime(BASE_LAP_TIME),
+        "last_lap_seconds":     BASE_LAP_TIME,
         "best_lap_time":        _fmt_laptime(BASE_LAP_TIME),
         "lap_delta":            "+0.000",
         "speed":                0,
@@ -562,4 +652,8 @@ def _default_snapshot() -> dict:
         "track_status":         "green",
         "pit_this_lap":         False,
         "session_fastest_lap":  None,
+        "source":               "fastf1",
+        "rivals":               [],
+        "weather":              "clear",
+        "raining":              False,
     }

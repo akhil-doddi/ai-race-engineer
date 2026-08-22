@@ -62,6 +62,7 @@ def clean_for_speech(text: str) -> str:
     text = re.sub(r"\bP(\d+)\b", r"Position \1", text)
     text = text.replace("DRS", "D R S")
     text = text.replace("—", ",").replace("–", ",")
+    text = text.replace(";", ",")
     return text
 
 

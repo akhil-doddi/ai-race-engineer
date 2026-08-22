@@ -38,8 +38,13 @@ _cooldowns is a module-level dict mapping event key → last lap it fired.
 reset_cooldowns() clears it; call at race start or in tests.
 """
 
-# Seconds lost in a typical F1 pit stop
-PIT_STOP_TIME_LOSS = 22.0
+from src.models.constants import (
+    COMPOUND_MAX_LAPS,
+    COMPOUND_PIT_WINDOW,
+    ENDGAME_CRITICAL_TYRE,
+    ENDGAME_LAP_THRESHOLD,
+    SC_MIN_TYRE_AGE,
+)
 
 # ── Cooldown constants ───────────────────────────────────────────────────────
 # Number of laps that must pass before the same alert can fire again.
@@ -84,21 +89,8 @@ def reset_cooldowns() -> None:
     _cooldowns.clear()
 
 
-# Minimum laps on current set before an SC pit call is meaningful.
-# Prevents calling BOX under SC if we just pitted 1-4 laps ago.
-SC_MIN_TYRE_AGE = 5            # laps
-
-# Endgame phase thresholds.
-#
-# ENDGAME_LAP_THRESHOLD — laps remaining at which the system switches from
-# strategy mode to survival mode. Track position becomes the primary concern
-# and pit recommendations are suppressed unless the tyre is truly finished.
-#
-# ENDGAME_CRITICAL_TYRE — below this tyre life, even in endgame we allow a
-# pit call. The car cannot physically finish on a critically worn tyre, so
-# track position must be sacrificed. Above this threshold we stay out.
-ENDGAME_LAP_THRESHOLD = 10     # laps remaining
-ENDGAME_CRITICAL_TYRE = 15.0   # % tyre life — below this, endgame override is lifted
+# Re-exported so existing imports keep working.
+PIT_STOP_TIME_LOSS = 21.5  # see src.models.constants.DEFAULT_PIT_LOSS_S
 
 
 def _get_race_phase(laps_remaining: int, total_laps: int) -> str:
@@ -163,11 +155,9 @@ def get_event(race_state: dict) -> dict:
     # --- Compound reference tables (shared across all checks below) ---
     # Expected stint length before the tyre drops off — used for pit window
     # timing and for deciding whether the undercut window is open.
-    pit_window_age = {"Soft": 15, "Medium": 25, "Hard": 38}
+    pit_window_age = COMPOUND_PIT_WINDOW
     expected_stint = pit_window_age.get(tire_compound, 25)
-
-    # Maximum laps before compound is completely dead
-    max_laps_by_compound = {"Soft": 20, "Medium": 35, "Hard": 50}
+    max_laps_by_compound = COMPOUND_MAX_LAPS
     compound_max = max_laps_by_compound.get(tire_compound, 30)
 
     # --- Estimate laps remaining on this tyre set ---

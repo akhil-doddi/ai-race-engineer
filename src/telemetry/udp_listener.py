@@ -44,6 +44,7 @@ import threading
 import time
 
 from config.settings import UDP_HOST, UDP_PORT, TOTAL_LAPS, BASE_LAP_TIME
+from src.models.constants import TYRE_COMPOUND_MAP, WEATHER_MAP
 
 
 # ---------------------------------------------------------------------------
@@ -114,14 +115,7 @@ PACKET_ID_CAR_STATUS  = 7
 PACKET_ID_CAR_DAMAGE  = 10
 
 # Visual tyre compound IDs (F1 24 spec) → human-readable names.
-# "Visual" compound is what the TV graphics show — simpler than actual compound codes.
-TYRE_COMPOUND_MAP = {
-    16: "Soft",
-    17: "Medium",
-    18: "Hard",
-    7:  "Inter",
-    8:  "Wet",
-}
+# Imported from src.models.constants (TYRE_COMPOUND_MAP).
 
 
 class UDPTelemetryListener:
@@ -139,6 +133,8 @@ class UDPTelemetryListener:
     def __init__(self):
         self.running = False
         self.sock    = None
+        self.emulates_pits = False
+        self.source_name = "udp"
 
         # Data store — populated by packet parsers, read by get_snapshot().
         # Pre-filled with safe defaults so the system doesn't crash during
@@ -156,13 +152,35 @@ class UDPTelemetryListener:
             "fuel":           100.0,
             "fuel_per_lap":   2.0,
             "last_lap_time":  self._fmt_laptime(BASE_LAP_TIME),
+            "last_lap_seconds": BASE_LAP_TIME,
             "best_lap_time":  self._fmt_laptime(BASE_LAP_TIME),
             "lap_delta":      "+0.000",
             "speed":          0,
             "gear":           1,
             "drs":            False,
             "track_status":   "green",   # "green" | "safety_car" | "virtual_safety_car"
+            "source":         "udp",
+            "pit_status":     0,
+            "num_pit_stops":  0,
+            "pit_this_lap":   False,
+            "weather":        "clear",
+            "track_temp":     None,
+            "air_temp":       None,
+            "raining":        False,
+            "ers_percent":    None,
+            "drs_allowed":    False,
+            "wear_fl":        0.0,
+            "wear_fr":        0.0,
+            "wear_rl":        0.0,
+            "wear_rr":        0.0,
+            "tyre_temps":     None,
+            "rivals":         [],
         }
+
+        # Per-car cache used to build the rivals list (index → dict).
+        self._cars: dict[int, dict] = {}
+        self._prev_pit_status = 0
+        self._pit_this_lap_until = 0
 
         # best_lap_secs tracks personal best for delta calculation.
         self._best_lap_secs: float = BASE_LAP_TIME
@@ -309,6 +327,10 @@ class UDPTelemetryListener:
                 if total_laps > 0:
                     self.data["total_laps"] = int(total_laps)
                 self.data["track_status"] = track_status
+                self.data["weather"] = WEATHER_MAP.get(int(weather), "clear")
+                self.data["track_temp"] = float(track_temp)
+                self.data["air_temp"] = float(air_temp)
+                self.data["raining"] = int(weather) >= 3
         except struct.error:
             pass
 
@@ -360,17 +382,48 @@ class UDPTelemetryListener:
         delta_front_ms = p[6]    # gap to car ahead in milliseconds
         car_position   = p[13]
         current_lap    = p[14]
+        pit_status     = p[15] if len(p) > 15 else 0
+        num_pit_stops  = p[16] if len(p) > 16 else 0
+        our_leader_ms  = p[8] + (p[9] * 60000 if len(p) > 9 else 0)
 
-        # Convert milliseconds → seconds
-        gap_ahead = round(delta_front_ms / 1000.0, 1)
+        # Convert milliseconds → seconds. P1 / no car ahead → 0, never a fake gap.
+        gap_ahead = round(delta_front_ms / 1000.0, 1) if car_position > 1 else 0.0
 
         # Find the car behind us: the car whose carPosition = player_position + 1
         gap_behind = 0.0
-        for entry in all_laps:
-            if entry is not None and entry[13] == car_position + 1:
-                # This car's deltaToCarInFront is our gap_behind
+        rivals = []
+        for idx, entry in enumerate(all_laps):
+            if entry is None:
+                continue
+            pos = entry[13]
+            if pos <= 0:
+                continue
+            their_leader = entry[8] + (entry[9] * 60000 if len(entry) > 9 else 0)
+            gap_to_us = round((their_leader - our_leader_ms) / 1000.0, 2)
+            pit_st = entry[15] if len(entry) > 15 else 0
+            n_pits = entry[16] if len(entry) > 16 else 0
+            last_ms = entry[0]
+            cached = self._cars.get(idx, {})
+            if pos == car_position + 1:
                 gap_behind = round(entry[6] / 1000.0, 1)
-                break
+            if pos != car_position:
+                rivals.append({
+                    "position": pos,
+                    "gap_to_us": gap_to_us,
+                    "compound": cached.get("compound"),
+                    "tyre_age": cached.get("tyre_age"),
+                    "last_lap_seconds": (last_ms / 1000.0) if last_ms else None,
+                    "num_pit_stops": n_pits,
+                    "in_pits": pit_st != 0,
+                })
+            self._cars[idx] = {
+                **cached,
+                "position": pos,
+                "pit_status": pit_st,
+                "num_pit_stops": n_pits,
+            }
+
+        rivals.sort(key=lambda r: r["position"])
 
         # Format last lap time as M:SS.mmm (only if a lap has been completed)
         if last_lap_ms > 0:
@@ -388,14 +441,30 @@ class UDPTelemetryListener:
             delta_str    = self.data["lap_delta"]
 
         with self._lock:
+            pit_this_lap = False
+            if pit_status > 0 and self._prev_pit_status == 0:
+                pit_this_lap = True
+            self._prev_pit_status = pit_status
+            if pit_this_lap:
+                self._pit_this_lap_until = int(current_lap)
+            elif int(current_lap) != self._pit_this_lap_until:
+                pit_this_lap = False
+            else:
+                pit_this_lap = True
+
             self.data["lap"]            = int(current_lap)
             self.data["laps_remaining"] = max(0, self.data["total_laps"] - int(current_lap))
             self.data["position"]       = int(car_position)
             self.data["gap_ahead"]      = gap_ahead
             self.data["gap_behind"]     = gap_behind
             self.data["last_lap_time"]  = last_lap_str
+            self.data["last_lap_seconds"] = last_lap_ms / 1000.0 if last_lap_ms > 0 else self.data.get("last_lap_seconds")
             self.data["best_lap_time"]  = self._fmt_laptime(self._best_lap_secs)
             self.data["lap_delta"]      = delta_str
+            self.data["pit_status"]     = int(pit_status)
+            self.data["num_pit_stops"]  = int(num_pit_stops)
+            self.data["pit_this_lap"]   = pit_this_lap
+            self.data["rivals"]         = rivals
 
     def _parse_car_telemetry(self, data: bytes, player_idx: int):
         """
@@ -424,11 +493,16 @@ class UDPTelemetryListener:
         speed = t[0]
         gear  = t[5]   # int8: 1-8 = forward gears, 0 = neutral, -1 = reverse
         drs   = bool(t[7])   # 0 = off, 1 = on
+        # tyresSurfaceTemp[4] at indices 14-17 in the unpacked tuple
+        surface = [t[i] for i in (14, 15, 16, 17)] if len(t) > 17 else []
+        surface_avg = sum(surface) / 4.0 if surface else None
 
         with self._lock:
             self.data["speed"] = int(speed)
             self.data["gear"]  = int(gear)
             self.data["drs"]   = drs
+            if surface_avg is not None:
+                self.data["tyre_temps"] = round(float(surface_avg), 1)
 
     def _parse_car_status(self, data: bytes, player_idx: int):
         """
@@ -462,21 +536,46 @@ class UDPTelemetryListener:
         fuel_remaining_laps  = s[7]
         visual_tyre_compound = s[14]
         tyre_age_laps        = s[15]
+        drs_allowed          = bool(s[11]) if len(s) > 11 else False
+        ers_store            = s[19] if len(s) > 19 else None
+        ers_mode             = s[20] if len(s) > 20 else None
 
-        # Map the numeric compound code to a human-readable string.
-        # Default to "Unknown" if we get an unexpected code.
         compound_name = TYRE_COMPOUND_MAP.get(visual_tyre_compound, "Unknown")
 
-        # fuel_per_lap = fuel_remaining / laps_remaining (from the game's own model).
-        # Guard against division by zero during pit stops or race start.
         fuel_per_lap = round(fuel_in_tank / fuel_remaining_laps, 2) \
                        if fuel_remaining_laps > 0 else self.data["fuel_per_lap"]
+
+        # ERS store is joules; F1 cars hold ~4 MJ.
+        ers_pct = None
+        if ers_store is not None and ers_store >= 0:
+            ers_pct = round(min(100.0, max(0.0, float(ers_store) / 4_000_000.0 * 100.0)), 1)
+
+        # Parse every car's status so rivals have compound + age.
+        array_offset = HEADER_SIZE
+        for i in range(22):
+            off = array_offset + i * CAR_STATUS_SIZE
+            if off + CAR_STATUS_SIZE > len(data):
+                break
+            try:
+                cs = struct.unpack_from(CAR_STATUS_FMT, data, off)
+            except struct.error:
+                continue
+            vis = cs[14]
+            age = cs[15]
+            self._cars[i] = {
+                **self._cars.get(i, {}),
+                "compound": TYRE_COMPOUND_MAP.get(vis, "Unknown"),
+                "tyre_age": int(age),
+            }
 
         with self._lock:
             self.data["fuel"]          = round(float(fuel_in_tank), 1)
             self.data["fuel_per_lap"]  = float(fuel_per_lap)
             self.data["tire_compound"] = compound_name
             self.data["tire_age_laps"] = int(tyre_age_laps)
+            self.data["drs_allowed"]   = drs_allowed
+            self.data["ers_percent"]   = ers_pct
+            self.data["ers_deploy_mode"] = ers_mode
 
     def _parse_car_damage(self, data: bytes, player_idx: int):
         """
@@ -512,6 +611,10 @@ class UDPTelemetryListener:
 
         with self._lock:
             self.data["tire_wear"] = life_remaining
+            self.data["wear_fl"] = round(float(tyre_wear_fl), 1)
+            self.data["wear_fr"] = round(float(tyre_wear_fr), 1)
+            self.data["wear_rl"] = round(float(tyre_wear_rl), 1)
+            self.data["wear_rr"] = round(float(tyre_wear_rr), 1)
 
     # -----------------------------------------------------------------------
     # Helpers
