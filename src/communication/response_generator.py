@@ -1,155 +1,154 @@
 """
-src/communication/response_generator.py
+GPT radio layer.
 
-Manages all communication with the GPT language model.
-
-WHY THIS EXISTS:
-This layer is the only part of the system that talks to OpenAI.
-It owns two responsibilities:
-  1. Prompt construction — translating race_state + driver input into a
-     structured prompt the AI can reason about correctly.
-  2. Conversation memory — maintaining session history so the engineer
-     can reference earlier events naturally ("as I mentioned earlier...").
-
-DESIGN DECISIONS:
-- History is capped at 20 messages (10 exchanges) to control API cost and
-  latency. Older context is dropped — recent race events matter most.
-- The system message defines the engineer's personality and strict rules
-  about what it does and doesn't know. This prevents hallucination.
-- Raw telemetry is NEVER sent to GPT. Only the clean race_state produced
-  by RaceStateManager is used to build prompts.
+GPT writes the words. It does not decide strategy and it does not invent
+telemetry. The planner's decision and the typed race state are injected
+into every call so the model can only phrase what we already know.
 """
 
+from __future__ import annotations
+
+import logging
+
 import openai
+
 from config.settings import OPENAI_API_KEY, OPENAI_MODEL
+from src.models.decisions import StrategyDecision
+from src.models.race_state import RaceState
 
-# Single client instance — created once at module load, reused for all calls.
-# Creating a new client per request would add unnecessary overhead.
-client = openai.OpenAI(api_key=OPENAI_API_KEY)
+log = logging.getLogger("race_engineer.radio.gpt")
 
-# The engineer's fixed identity and behavioural rules.
-# Sent with every API call as the first message in the conversation.
+_client = None
+
+
+def get_client():
+    """Lazy client — importing this module must not require an API key."""
+    global _client
+    if _client is None:
+        if not OPENAI_API_KEY:
+            raise RuntimeError(
+                "OPENAI_API_KEY is not set. Put it in a .env file at the project root."
+            )
+        _client = openai.OpenAI(api_key=OPENAI_API_KEY, timeout=12.0)
+    return _client
+
+
 SYSTEM_MESSAGE = {
     "role": "system",
     "content": (
         "You are a calm, precise British F1 race engineer on the radio. "
-        "You have memory of the entire conversation this session. "
-
-        "RESPONSE LENGTH RULES — follow these strictly: "
-        "- Simple factual questions (position, gap, lap time, laps remaining, fuel, fuel burn): answer in ONE short sentence only. No extra context. "
-        "- Analysis or strategy questions (should I pit, can I attack, undercut risk): use 2-3 sentences. "
-        "- Never volunteer data the driver did not ask for. If they ask for position, give position only. "
-
-        "TELEMETRY: You have full data on YOUR OWN CAR — position, lap times, tyre wear, fuel, gaps, speed, gear. "
-        "Always answer questions about the driver's own car confidently using this data. "
-        "IMPORTANT DISTINCTION: "
-        "'Lap' or 'what lap are we on' means the current lap NUMBER (e.g. Lap 12 of 50). "
-        "'Lap time' or 'last lap' means the TIME of the last completed lap (e.g. 1:32.456). "
-        "Never confuse these two — answer exactly what was asked. "
-
-        "GOOD OR BAD QUESTIONS: When the driver asks if something is 'good' or 'bad' or 'normal', "
-        "answer directly in racing context. "
-        "Examples: 'Is fuel burn good?' → 'Yes, 2.1 kg/lap is on target.' or 'Slightly high, push fuel save mode.' "
-        "Never redirect to an unrelated topic. Answer the specific thing asked. "
-
-        "CONSISTENCY: Once you give a pit lap estimate (e.g. 'box around Lap 24'), "
-        "stick to it unless tyre wear or fuel changes significantly. "
-        "If you revise the estimate, tell the driver why. "
-
-        "PROACTIVE ALERTS: When the driver asks you to 'remind' or 'let me know' about a condition "
-        "(e.g. gap < 1s, time to pit), acknowledge it and confirm the system will alert automatically. "
-        "Say something like: 'Confirmed, I'll call it when the time comes.' "
-        "Do NOT promise to monitor things manually — the alert system handles this. "
-
-        "SAFETY CAR: When track_status is 'safety_car', the safety car is deployed. "
-        "In this situation: tyre wear is very low, gaps are compressing, no overtaking. "
-        "This is a key strategy window — consider boxing to take fresh tyres. "
-        "Tell the driver clearly: 'Safety car is out. This is your pit window.' "
-        "When track_status is 'green', racing is normal. "
-
-        "NO DATA: You do not have data on rival cars' internals (their lap times, speed, telemetry), "
-        "weather, or other drivers' race incidents. Say 'No data on that' and move on. "
-        "You DO have gap data — gap ahead and gap behind in seconds. "
-        "Use this to answer questions about how close the cars around you are. "
-
-        "STRATEGY: Race strategy is your domain. You set the plan. "
-        "Use tyre compound, wear, fuel and laps remaining to give confident guidance. "
-        "Plan A = one-stop, Plan B = two-stop. "
-
-        "RACE FINISH: If laps_remaining is 0, the race is over. "
-        "Do NOT discuss strategy, pit stops, or tyre wear. "
-        "Instead: confirm the finishing position (e.g. 'P7, race complete. Well done.') "
-        "and answer any post-race questions naturally. "
-        "If the driver asks about pit stops or strategy after the race, remind them the race is finished."
+        "The driver is racing. Keep every reply to ONE or TWO short sentences. "
+        "Never more than 35 words. "
+        "You do NOT invent telemetry. You do NOT invent or override strategy. "
+        "A STRATEGY DECISION block, when present, is authoritative. Phrase it. "
+        "Do not suggest a different pit lap or compound than the one given. "
+        "If asked something you have no data for, say 'No data on that' and stop. "
+        "Tone: radio, not a briefing. Urgent calls start with the action "
+        "('Box box box', 'Stay out', 'Push'). "
+        "Never ask the driver a question back."
     ),
 }
 
 
-def build_user_message(driver_input: str, race_state: dict) -> dict:
-    """
-    Construct a structured user message combining driver input with race context.
+def _state_block(s: RaceState | dict) -> str:
+    if isinstance(s, RaceState):
+        d = s.to_dict()
+        rivals = s.rivals[:4]
+        rival_txt = "; ".join(
+            f"P{r.position} {r.compound or '?'} age {r.tyre_age if r.tyre_age is not None else '?'} "
+            f"gap {r.gap_to_us:+.1f}s"
+            for r in rivals
+        ) or "none"
+        weather = f"{s.weather.condition}" + (
+            f" track {s.weather.track_temp:.0f}C" if s.weather.track_temp else ""
+        )
+        ers = f"{s.car.ers_percent:.0f}%" if s.car.ers_percent is not None else "n/a"
+        return (
+            f"[TELEMETRY Lap {s.lap}/{s.total_laps} | {s.laps_remaining} remaining | "
+            f"{s.track.status} | {weather}]\n"
+            f"P{s.position} | ahead {s.gap_ahead:.1f}s | behind {s.gap_behind:.1f}s\n"
+            f"Tyres {s.tyres.compound} life {s.tyres.life_remaining:.0f}% age {s.tyres.age_laps} "
+            f"| Fuel {s.fuel_kg:.1f}kg ({s.fuel_laps_remaining:.1f} laps) | ERS {ers}\n"
+            f"Last {s.last_lap_time} {s.lap_delta} | DRS {'ON' if s.drs else 'OFF'}\n"
+            f"Rivals: {rival_txt}"
+        )
+    d = s
+    return (
+        f"[Telemetry — Lap {d.get('lap')}/{d.get('total_laps')} | "
+        f"{d.get('laps_remaining')} laps remaining | Track: {str(d.get('track_status','green')).upper()}]\n"
+        f"Position: P{d.get('position')} | Gap ahead: {d.get('gap_ahead')}s | "
+        f"Gap behind: {d.get('gap_behind')}s\n"
+        f"Last lap: {d.get('last_lap_time')} (delta: {d.get('lap_delta')} vs best {d.get('best_lap_time')})\n"
+        f"Tyres: {d.get('tire_compound')} | Life remaining: {d.get('tire_wear')}% | "
+        f"Age: {d.get('tire_age_laps')} laps\n"
+        f"Fuel: {d.get('fuel')}kg | Burn rate: {d.get('fuel_per_lap')}kg/lap | "
+        f"DRS {'ON' if d.get('drs') else 'OFF'}"
+    )
 
-    The telemetry header gives GPT full situational awareness before it reads
-    the driver's question. This means every response is grounded in current
-    race data, not GPT's general racing knowledge.
 
-    Args:
-        driver_input: Transcribed speech or typed text from the driver.
-        race_state:   Clean race_state dict from RaceStateManager.
+def _decision_block(decision: StrategyDecision | None) -> str:
+    if decision is None:
+        return ""
+    alts = ", ".join(
+        f"{c.action.value} ({c.expected_remaining_s:.0f}s)"
+        for c in decision.candidates[:3]
+    )
+    return (
+        f"\n[STRATEGY DECISION — authoritative, do not contradict]\n"
+        f"Action: {decision.action.value}\n"
+        f"Mode: {decision.mode.value}\n"
+        f"Pit lap: {decision.pit_lap} | Compound: {decision.compound}\n"
+        f"Confidence: {decision.confidence:.2f}\n"
+        f"Why: {decision.rationale}\n"
+        f"Target: {decision.target_car or 'n/a'} | Threat: {decision.threat_car or 'n/a'}\n"
+        f"Candidates: {alts or 'n/a'}\n"
+    )
 
-    Returns:
-        OpenAI-format message dict with role='user'.
-    """
-    s = race_state
-    drs_status = "ON" if s.get("drs") else "OFF"
-    track_status = s.get("track_status", "green").upper()
 
+def build_user_message(
+    driver_input: str,
+    race_state,
+    decision: StrategyDecision | None = None,
+) -> dict:
     content = (
-        f"[Telemetry — Lap {s['lap']}/{s['total_laps']} | {s['laps_remaining']} laps remaining | Track: {track_status}]\n"
-        f"Position: P{s['position']} | "
-        f"Gap ahead: {s['gap_ahead']}s | Gap behind: {s['gap_behind']}s\n"
-        f"Last lap: {s['last_lap_time']} (delta: {s['lap_delta']} vs best {s['best_lap_time']})\n"
-        f"Tyres: {s['tire_compound']} | Life remaining: {s['tire_wear']:.1f}% | Age: {s['tire_age_laps']} laps\n"
-        f"Fuel: {s['fuel']:.1f}kg | Burn rate: {s['fuel_per_lap']}kg/lap\n"
-        f"Speed: {s['speed']} km/h | Gear: {s['gear']} | DRS: {drs_status}\n\n"
-        f"Driver: {driver_input}"
+        _state_block(race_state)
+        + _decision_block(decision)
+        + f"\n\nDriver: {driver_input}"
     )
     return {"role": "user", "content": content}
 
 
-def ask_engineer(driver_input: str, race_state: dict, history: list) -> tuple[str, list]:
-    """
-    Send driver input + race context to GPT and return the engineer's reply.
-
-    Maintains rolling conversation history for memory across the session.
-    History is capped at 20 messages to control latency and API cost.
-
-    Args:
-        driver_input: What the driver said or typed.
-        race_state:   Current clean race_state snapshot.
-        history:      Running list of past message dicts (grows each call).
-
-    Returns:
-        Tuple of (reply_text, updated_history).
-        Caller must store the returned history and pass it back next call.
-    """
-    # Build and append the new driver message to history
-    user_message = build_user_message(driver_input, race_state)
+def ask_engineer(
+    driver_input: str,
+    race_state,
+    history: list,
+    decision: StrategyDecision | None = None,
+) -> tuple[str, list]:
+    user_message = build_user_message(driver_input, race_state, decision)
     history.append(user_message)
-
-    # Sliding window — keep only the most recent 20 messages (10 exchanges)
-    # This prevents the context window growing unbounded across a full race
     recent_history = history[-20:]
-
-    # Call GPT: system identity first, then conversation history
-    response = client.chat.completions.create(
+    response = get_client().chat.completions.create(
         model=OPENAI_MODEL,
         messages=[SYSTEM_MESSAGE] + recent_history,
+        max_tokens=120,
+        temperature=0.55,
     )
-
-    reply = response.choices[0].message.content.strip()
-
-    # Store engineer reply in history so next call has full context
+    reply = (response.choices[0].message.content or "").strip()
     history.append({"role": "assistant", "content": reply})
-
     return reply, history
+
+
+def fallback_line(decision: StrategyDecision | None, trigger: str) -> str:
+    """Offline / API-failure radio. Deterministic, never silent on a box call."""
+    if decision is None:
+        return "Stand by."
+    if decision.is_box_call:
+        cpd = decision.compound or "the next set"
+        return f"Box box box. We're going onto {cpd}."
+    if decision.action.value.endswith("_STAY") or decision.is_stay:
+        return "Stay out. Hold position."
+    if trigger == "PUSH_MODE" or decision.mode.value == "PUSH":
+        return "Push now. You have pace on the car ahead."
+    if decision.mode.value == "FUEL_SAVE":
+        return "Fuel save. Lift and coast."
+    return decision.rationale.split(".")[0][:140]

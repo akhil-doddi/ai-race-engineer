@@ -32,11 +32,10 @@ def listen() -> str:
     Returns:
         Transcribed text string, or "" if recognition failed.
     """
-    with sr.Microphone() as source:
-        print("\n🎙️  Say again, say again..." if False else "\n🎙️  Speak...")
-        audio = _recognizer.listen(source)
-
     try:
+        with sr.Microphone() as source:
+            print("\n🎙️  Speak...")
+            audio = _recognizer.listen(source)
         return _recognizer.recognize_google(audio)
     except sr.UnknownValueError:
         # Audio was captured but speech was unclear or inaudible
