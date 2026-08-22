@@ -16,14 +16,15 @@ The system connects directly to the Codemasters F1 24 UDP telemetry broadcast fr
 
 ## Key Features
 
-- **Live PS5 telemetry** — binary Codemasters F1 24 UDP packets parsed at runtime on port 20777
-- **Proactive strategy engine** — engineer speaks unprompted at race start, pit windows, plan changes, and safety car events
-- **Pit stop simulation** — a Finite State Machine models the full pit sequence; tyre data updates automatically throughout the stop and across the new stint
-- **Safety car logic** — fires exactly one pit call per SC period; all normal strategy triggers are blocked while the safety car is deployed
-- **Post-pit tyre tracking** — after rejoining, tyre wear is computed from laps elapsed rather than relying on the raw UDP stream, which has no knowledge of pit stop decisions
-- **Dual-thread architecture** — a proactive monitor polls telemetry every second independently of the driver's voice/text input loop
-- **Voice I/O** — British male voice output via macOS `say` (thread-safe); Google Speech Recognition for driver input
-- **Simulator sender** — `udp_sender.py` broadcasts a realistic race simulation without a PS5, enabling full development and testing offline
+- **Live PS5 telemetry** — binary Codemasters F1 24 UDP packets parsed at runtime on port 20777. Live tyre compound, age, wear, pitStatus, weather, ERS, and rivals are source of truth.
+- **Dynamic strategy planner** — compares stay / pit-now / pit-window / undercut / overcut / SC / VSC candidates by estimated remaining race time. Not a "Medium = 25 laps" table.
+- **Observed tyre degradation** — rolling in-stint lap-time slope, cliff detection, priors only until enough samples exist.
+- **Rival picture** — target, threat, undercut/overcut, out-lap traffic.
+- **Truthful telemetry** — UDP and FastF1 never overlay fabricated post-pit tyre state. Simulator-only pit FSM remains, because that source cannot pit itself.
+- **Intent layer** — "Box" / "Stay out" / "Push" are commands. GPT does not decide them.
+- **Non-blocking radio** — telemetry loop never waits on GPT or TTS. Priority queue drops stale chatter.
+- **Session transcript** — JSONL of decisions, pits, and driver radio.
+- **FastF1 harness** — replay a historical (or fixture) race through the same planner and compare AI calls to observed stops.
 
 ---
 
@@ -61,33 +62,31 @@ THREAD 2        │  Main loop (driver interaction)         │
 Data flow within the engineer process:
 
 ```
-UDP Packets
-     │
-     ▼
-UDPTelemetryListener        ← binary parser (PacketCarTelemetry, PacketSession)
-     │
-     ▼
-TelemetryController         ← proxy layer; applies active pit overrides on get_snapshot()
-     │   └── PitStateMachine    ← FSM: RACING → PIT_ENTRY → PIT_STOP → PIT_EXIT → RACING
-     │
-     ▼
-build_race_state()          ← normalises raw dict into typed, validated race_state
-     │
-     ▼
-get_event()                 ← urgency rules (green / yellow / red), SC detection
-     │
-     ▼
-StrategyTracker.evaluate()  ← lap-by-lap trigger engine; fires INITIAL_BRIEF,
-     │                          PLAN_CHANGED, PIT_APPROACHING, PIT_NOW, SC_OPPORTUNITY
-     │
-     ▼
-ask_engineer()              ← GPT-4o-mini with rolling conversation history
-     │
-     ▼
-speak()                     ← macOS `say` subprocess
+F1 24 UDP / FastF1 / Simulator
+        ↓
+TelemetryController          emulates_pits=True only for the Python simulator
+        ↓
+RaceState                    typed contract (dict-compatible)
+        ↓
+Perception                   degradation + rival classification
+        ↓
+StrategyPlanner              candidate remaining-time model → StrategyDecision
+        ↓
+StrategyTracker              maps decision → radio trigger (anti-spam)
+        ↓
+RadioQueue  ──worker──►  GPT phrases the decision  ──►  TTS
+        ↑
+Intent router (driver commands never wait on GPT to decide)
 ```
 
-**Command feedback path:** When the AI confirms a pit stop, `trigger_pit()` is called on the TelemetryController. This starts the PitStateMachine, which overrides the tyre fields returned by every subsequent `get_snapshot()` call until the pit sequence completes.
+Run:
+
+```
+python3 -m src.main                  # interactive
+python3 -m src.main --source s --headless --no-voice
+python3 -m src.harness.compare --year 2023 --event Monza --driver VER
+```
+
 
 ---
 
@@ -111,9 +110,7 @@ All three implement the same interface: `start()`, `stop()`, `get_snapshot()`.
 ### Telemetry Controller
 `src/telemetry/telemetry_controller.py` | `src/telemetry/pit_state_machine.py`
 
-A transparent proxy that wraps any telemetry source and layers dynamic overrides on top. When no pit stop is active, raw data passes through unchanged. When a pit is triggered, the embedded `PitStateMachine` takes over and returns appropriate field values for each phase.
-
-After the pit sequence completes and the car rejoins the track, the controller maintains a `_post_pit` record and computes fresh tyre wear (`100% - laps_since_pit × 3.5%`) on every subsequent snapshot call. This is necessary because the raw UDP stream has no awareness of decisions made outside the game.
+A transparent proxy that wraps any telemetry source. Live UDP and FastF1 snapshots pass through unchanged — the game already reports compound, wear, and pitStatus. The embedded `PitStateMachine` overlay is used **only** when the source sets `emulates_pits = True` (the Python simulator).
 
 Thread-safe: `trigger_pit()` and `get_snapshot()` share a `threading.Lock()`.
 

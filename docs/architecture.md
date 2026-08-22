@@ -1,6 +1,12 @@
 # System Architecture
 
-This document describes the full architecture of the AI Race Engineer system as of Phase 3 (v0.3.6). It covers the data flow diagram, component responsibilities, thread model, and the command feedback path that closes the loop between AI decisions and telemetry state.
+This document describes the architecture as of v0.4. The live pipeline is:
+
+Telemetry → RaceState → Perception → Planner → StrategyDecision → RadioQueue → GPT copy → TTS
+
+Live UDP and FastF1 never overlay fabricated tyre state. The planner decides; GPT phrases. See `docs/ai_context.md` for the working map.
+
+The diagrams below still describe the v0.3 thread model and UDP packet path, which remain accurate for ingestion. The 50% auto-pit path and live post-pit overlay described later in this file were removed in v0.4.
 
 ---
 

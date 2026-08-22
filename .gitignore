@@ -7,6 +7,8 @@ __pycache__/
 *.pyo
 *.pyd
 .Python
+.pytest_cache/
+.ruff_cache/
 
 # Virtual environments
 venv/
@@ -22,13 +24,14 @@ env/
 .idea/
 *.swp
 
-# Future: Docker
+# Logs / session transcripts
 *.log
+sessions/
 
 # FastF1 session cache — can be large (100MB+ per season), regenerated on demand
 .fastf1_cache/
 
-# Future: build artifacts
+# Build artifacts
 dist/
 build/
 *.egg-info/

@@ -101,6 +101,8 @@ Understanding the reasoning helps future contributors maintain the system's inte
 
 ## ADR-011: Safety Car State via Weather Byte in Session Packet
 
+**Status: SUPERSEDED** by the `safetyCarStatus` field at PacketSessionData offset 124 (see ADR-015). Do not use the weather byte for SC detection on live F1 24 UDP.
+
 **Decision:** Safety car detection reads the `weather` field of the Codemasters F1 24 `PacketSessionData` UDP packet. A value of `1` indicates safety car; `0` indicates green flag conditions.
 
 **Why:** The F1 24 UDP specification does not expose a dedicated `safety_car_deployed` flag. The weather byte in the session packet carries this state in practice — a value of 1 is consistently set when the safety car is deployed. This was verified against the Codemasters F1 2024 UDP documentation and confirmed to match the `udp_sender.py` simulation output. The field is already parsed in `udp_listener.py`, making this the lowest-cost integration point.
@@ -184,6 +186,35 @@ Understanding the reasoning helps future contributors maintain the system's inte
 **Why the same interface matters:** The Race State Builder (`state_manager.py`) receives a raw dict and does not know — or care — which source produced it. The TelemetryController wraps any source with the same proxy logic. This is the payoff of ADR-003: adding a third data source is a single new file + a menu option in `main.py`. Zero changes to event_detector, strategy_tracker, or the AI layer.
 
 **Why FastF1 and not a CSV export or manual data:** FastF1 wraps the official Ergast / OpenF1 / Jolyon Palmer datasets and provides a typed DataFrame API per session. It handles authentication, caching (`.fastf1_cache/`), and session structure automatically. A manual CSV approach would require maintaining data files and custom parsers. FastF1 gives us every race from 2018 with one `pip install`.
+
+---
+
+## ADR-018: Truthful Live Telemetry — Overlay Only When the Source Cannot Pit
+
+**Decision:** `TelemetryController.emulates_pits` is True only for the Python simulator. Live UDP and FastF1 snapshots are never overwritten with a guessed compound, tyre age, or wear after a box call.
+
+**Why:** The F1 24 game already reports `pitStatus`, visual compound, `tyresAgeLaps`, and wear. Overlaying those fields after an AI recommendation pretends the driver boxed when they may have stayed out. Strategy then plans the next stint on a lie.
+
+**Simulator exception:** The in-process simulator has no pit lane. The FSM overlay exists so we can still exercise the radio loop without a PS5.
+
+---
+
+## ADR-019: Planner Decides, GPT Phrases
+
+**Decision:** `StrategyPlanner` compares candidate actions by estimated remaining race time and emits a `StrategyDecision`. GPT receives that block as authoritative and is forbidden from inventing telemetry or a different plan. Driver commands (`Box`, `Stay out`, `Push`, …) are routed by `parse_intent` before GPT.
+
+**Why:** A language model asked "what should we do?" will hallucinate pit laps. A remaining-time model is crude but honest, testable, and improvable. Radio copy is the only place GPT adds value while the driver is at racing speed.
+
+**SC/VSC:** Not "SC ⇒ box". Pit loss is scaled (`SC_PIT_LOSS_FACTOR`, `VSC_PIT_LOSS_FACTOR`) and compared to staying out. Fresh tyres stay out.
+
+---
+
+## ADR-020: Non-Blocking Radio Queue
+
+**Decision:** The telemetry thread only enqueues `RadioMessage`s. A `RadioWorker` thread calls GPT then TTS. Critical messages preempt; droppable messages older than `ttl_laps` are discarded.
+
+**Why:** A 2-second GPT call on the race loop freezes perception. Overlapping TTS talks over itself. The queue is the smallest thing that preserves a 1 Hz tick.
+
 
 **Why lap-by-lap not telemetry-by-telemetry:** FastF1's per-lap granularity (one row per driver per lap) matches what the strategy engine consumes. The strategy tracker evaluates once per lap; sub-lap telemetry from the 60Hz UDP stream is redundant for lap-level decisions. Lap-level replay is simpler, more deterministic for testing, and directly maps to the trigger cadence.
 

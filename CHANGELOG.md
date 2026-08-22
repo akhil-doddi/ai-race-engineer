@@ -5,6 +5,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.4.0] — 2026-08-22 — Dynamic strategy engine
+
+The system is no longer telemetry → GPT commentary, and no longer a fixed pit table.
+Telemetry → RaceState → perception → planner → decision → radio.
+
+### Added
+- Typed `RaceState` / `TyreState` / `CarState` / `WeatherState` / `TrackState` / `RivalState` / `StrategyDecision`
+- `StrategyPlanner` — remaining-time candidates (stay, pit now, pit window, undercut, overcut, SC, VSC, weather compounds)
+- Observed tyre degradation (`DegradationTracker`) with cliff detection; compound tables are priors only
+- Rival classification: target, threat, undercut/overcut, out-lap traffic
+- Driver intent router (`box` / `stay out` / `push` / questions) before GPT
+- GPT radio layer receives an authoritative decision block; fallback lines if the API is down
+- Non-blocking `RadioQueue` + `RadioWorker` — race loop never waits on GPT or TTS
+- JSONL session transcript
+- FastF1 harness (`python -m src.harness.compare`) comparing AI calls to observed pits
+- Extra UDP fields: weather, temps, ERS, pitStatus, numPitStops, per-corner wear, rivals
+- pytest + ruff + GitHub Actions CI
+
+### Fixed
+- Live UDP / FastF1 no longer overlay fabricated post-pit tyre state
+- Removed the 50% auto-pit path — only the planner (or an explicit driver `box`) calls a stop, and only the simulator physically emulates it
+- FastF1 concatenated TrackStatus (`"14"`) now parses as safety car, not green
+- P1 / no-car-ahead gap is 0.0, never a fake 2.5s
+- Simulator DRS only when gap ahead < 1.0s
+- OpenAI client is lazy so tests can import without an API key
+- SC/VSC is evaluate-then-choose, not auto-box
+
+### Changed
+- Constants live in `src/models/constants.py` (one pit-loss table, one compound table)
+- `ai_context.md` rewritten for the v0.4 architecture
+- ADR-011 marked superseded
+
+---
+
 ## [0.3.6] — 2026-04-09 — FastF1 Historical Race Replay Telemetry Source
 
 ### Added
