@@ -259,3 +259,19 @@ Understanding the reasoning helps future contributors maintain the system's inte
 **Why not invent a target:** A made-up 1:32.000 is not a fastest-lap call. No data → no radio.
 
 ---
+
+## ADR-024: Radio Tone Is a Trigger, Not a Prompt
+
+**Decision:** `mode_for_trigger()` maps PIT_NOW / SC box / chequered to COMMAND, warnings to ALERT, briefs and questions to ANALYTICAL. The mode goes on the user message. GPT does not choose it.
+
+**Why not let the model pick urgency:** A 35-word analytical paragraph on a box call is how you miss the pit lane. A 12-word bark on lap 2 is how you annoy the driver. The trigger already knows the urgency.
+
+---
+
+## ADR-025: Memory Is This Race
+
+**Decision:** `RaceMemory` keeps pits, stint lengths, and position swing in process. A compact block is injected into GPT. The JSONL transcript is the durable log. No database.
+
+**Why not a vector store:** The original spec forbade extra infra. "Last Medium ran 18 laps" is a counter, not an embedding.
+
+---

@@ -1,23 +1,16 @@
 """
-src/voice/voice_input.py
-
 Microphone input — captures driver speech and converts it to text.
 
-WHY THIS EXISTS AS A SEPARATE MODULE:
-Voice input is an I/O concern independent of strategy or AI reasoning.
-In Phase 6, this module could be extended to support push-to-talk activation
-(so the mic only opens when the driver presses a button) without any changes
-to the rest of the system.
-
-PROVIDER: Google Speech Recognition (via SpeechRecognition library).
-Requires an internet connection. In a future offline phase, this could be
-replaced with Whisper running locally.
+Voice is an I/O concern. The rest of the system never opens the mic.
+Push-to-talk is opt-in (`--ptt`): Enter, then speak. Always-on listen is
+the default voice path. The main loop must not call listen() while the
+radio is speaking — that is the feedback loop this module cannot prevent
+on its own.
 """
 
 import speech_recognition as sr
 
 # Single Recognizer instance — reused across all calls.
-# Creating a new recognizer per call is unnecessary overhead.
 _recognizer = sr.Recognizer()
 
 
@@ -28,9 +21,6 @@ def listen() -> str:
     Blocks until speech is detected and processed.
     Returns an empty string on failure so the caller can simply continue
     the loop without special error handling.
-
-    Returns:
-        Transcribed text string, or "" if recognition failed.
     """
     try:
         with sr.Microphone() as source:
@@ -38,10 +28,8 @@ def listen() -> str:
             audio = _recognizer.listen(source)
         return _recognizer.recognize_google(audio)
     except sr.UnknownValueError:
-        # Audio was captured but speech was unclear or inaudible
         print("Say again, say again.")
         return ""
     except Exception as e:
-        # Network error, microphone error, or other unexpected failure
         print(f"Voice input error: {e}")
         return ""

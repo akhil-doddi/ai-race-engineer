@@ -13,6 +13,7 @@ import logging
 import openai
 
 from config.settings import OPENAI_API_KEY, OPENAI_MODEL
+from src.communication.mode import CommMode, instruction_for, max_tokens_for
 from src.models.decisions import StrategyDecision
 from src.models.race_state import RaceState
 
@@ -38,10 +39,16 @@ SYSTEM_MESSAGE = {
     "content": (
         "You are a calm, precise British F1 race engineer on the radio. "
         "The driver is racing. Keep every reply to ONE or TWO short sentences. "
-        "Never more than 35 words. "
+        "Never more than 35 words unless COMMUNICATION MODE says otherwise. "
         "You do NOT invent telemetry. You do NOT invent or override strategy. "
         "A STRATEGY DECISION block, when present, is authoritative. Phrase it. "
         "Do not suggest a different pit lap or compound than the one given. "
+        "A RACE MEMORY block, when present, is this session only. You may refer "
+        "to it ('last stint ran 18 laps') but you must not invent other races. "
+        "A COMMUNICATION MODE line, when present, sets tone: "
+        "COMMAND = one order, lead with the verb; "
+        "ALERT = what is happening and what to do; "
+        "ANALYTICAL = you may include the reason. "
         "If asked something you have no data for, say 'No data on that' and stop. "
         "Tone: radio, not a briefing. Urgent calls start with the action "
         "('Box box box', 'Stay out', 'Push'). "
@@ -52,7 +59,6 @@ SYSTEM_MESSAGE = {
 
 def _state_block(s: RaceState | dict) -> str:
     if isinstance(s, RaceState):
-        d = s.to_dict()
         rivals = s.rivals[:4]
         rival_txt = "; ".join(
             f"P{r.position} {r.compound or '?'} age {r.tyre_age if r.tyre_age is not None else '?'} "
@@ -112,13 +118,18 @@ def build_user_message(
     driver_input: str,
     race_state,
     decision: StrategyDecision | None = None,
+    comm_mode: CommMode | None = None,
+    memory_block: str = "",
 ) -> dict:
-    content = (
-        _state_block(race_state)
-        + _decision_block(decision)
-        + f"\n\nDriver: {driver_input}"
-    )
-    return {"role": "user", "content": content}
+    parts = []
+    if comm_mode is not None:
+        parts.append(instruction_for(comm_mode))
+    if memory_block:
+        parts.append(memory_block)
+    parts.append(_state_block(race_state))
+    parts.append(_decision_block(decision))
+    parts.append(f"\nDriver: {driver_input}")
+    return {"role": "user", "content": "\n".join(p for p in parts if p)}
 
 
 def ask_engineer(
@@ -126,14 +137,20 @@ def ask_engineer(
     race_state,
     history: list,
     decision: StrategyDecision | None = None,
+    comm_mode: CommMode | None = None,
+    memory_block: str = "",
 ) -> tuple[str, list]:
-    user_message = build_user_message(driver_input, race_state, decision)
+    user_message = build_user_message(
+        driver_input, race_state, decision,
+        comm_mode=comm_mode, memory_block=memory_block,
+    )
     history.append(user_message)
     recent_history = history[-20:]
+    tokens = max_tokens_for(comm_mode or CommMode.ANALYTICAL)
     response = get_client().chat.completions.create(
         model=OPENAI_MODEL,
         messages=[SYSTEM_MESSAGE] + recent_history,
-        max_tokens=120,
+        max_tokens=tokens,
         temperature=0.55,
     )
     reply = (response.choices[0].message.content or "").strip()
@@ -149,13 +166,13 @@ def fallback_line(decision: StrategyDecision | None, trigger: str) -> str:
         return decision.ers.radio_line or decision.ers.rationale.split(".")[0]
     if trigger == "FASTEST_LAP":
         return "Fastest lap is on. Push this lap."
+    if trigger == "CHEQUERED":
+        return "Chequered flag. Bring it home."
     if decision.is_box_call:
         cpd = decision.compound or "the next set"
         return f"Box box box. We're going onto {cpd}."
     if decision.action.value.endswith("_STAY") or decision.is_stay:
         return "Stay out. Hold position."
-    if trigger == "ERS_MODE" and decision.ers:
-        return decision.ers.radio_line or decision.ers.rationale.split(".")[0]
     if trigger == "PUSH_MODE" or decision.mode.value == "PUSH":
         return "Push now. You have pace on the car ahead."
     if decision.mode.value == "FUEL_SAVE":

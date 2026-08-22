@@ -37,9 +37,12 @@ GPT never invents telemetry or overrides the plan.
 - `src/perception/ers.py` — harvest / deploy / overtake / dump from store %, MGU-K watts, rival store. No ERS data → no advice.
 - `src/perception/pace.py` — fastest-lap window. No session best → silent.
 - `src/communication/intent.py` — command vs question vs radio
+- `src/communication/mode.py` — ANALYTICAL / ALERT / COMMAND from the trigger
 - `src/communication/response_generator.py` — GPT phrasing only
+- `src/session/memory.py` — this-race pits and stint lengths
 - `src/harness/compare.py` — replay planner vs observed pits
 - `src/telemetry/telemetry_controller.py` — `emulates_pits` gate
+
 
 ## Rules
 

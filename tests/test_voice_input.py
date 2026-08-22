@@ -148,3 +148,15 @@ class TestListen:
             result = voice_input.listen()
 
         assert result == ""
+
+
+class TestMicDoesNotTalkOverRadio:
+    def test_skips_listen_while_engineer_is_speaking(self):
+        from threading import Event
+        from src.main import get_driver_input
+
+        speaking = Event()
+        speaking.set()
+        with patch("src.main.time.sleep"), patch("src.main.listen") as mock_listen:
+            assert get_driver_input("voice", speaking=speaking) == ""
+            mock_listen.assert_not_called()

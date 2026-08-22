@@ -61,61 +61,44 @@
 
 ---
 
-## Phase 4 — Adaptive Communication Modes
+## Phase 4 — Adaptive Communication Modes ✅ Complete
 
 **Goal:** Engineer's tone and language adapt to race urgency.
 
-**Modes:**
-- `ANALYTICAL` — low urgency, calm multi-sentence explanation with reasoning
-- `ALERT` — medium urgency, concise 1-2 sentence warning
-- `COMMAND` — high urgency, short decisive instruction ("Box box box. Now.")
-
-**Implementation:**
-- Communication mode determined by event detector
-- Mode passed as context in every GPT system prompt
-- Prompt templates tuned per mode for consistent tone
+**Delivered:**
+- `ANALYTICAL` — INITIAL_BRIEF, questions, status. Up to two sentences with the reason
+- `ALERT` — pit approaching, ERS change, fastest lap, fuel save. What is happening and what to do
+- `COMMAND` — box, SC pit, driver box, chequered. One short order, lead with the verb
+- Mode is chosen by `mode_for_trigger()`. GPT never picks it. Token cap follows the mode
 
 ---
 
-## Phase 5 — Persistent Race Memory
+## Phase 5 — Persistent Race Memory ✅ Complete
 
-**Goal:** Engineer remembers the full race history, not just recent exchanges.
+**Goal:** Engineer remembers this race, not a rolling 20-message window alone.
 
-**Memory structure to build:**
-```python
-race_memory = {
-    "pit_stops": [...],           # Each pit stop: lap, compound, reason
-    "strategy_changes": [...],    # When and why strategy was adjusted
-    "warnings_issued": [...],     # Events that triggered alerts
-    "tyre_sets_used": [...],      # Compound history across the race
-    "position_history": [...],    # Position at each lap
-}
-```
+**Delivered:**
+- `src/session/memory.py` — pits, stint lengths, position start/now/best
+- Compact `[RACE MEMORY]` block on every GPT call
+- JSONL transcript remains the durable log. No database
 
-**Engineer behaviour:** "We extended that stint by 4 laps last time — expect degradation to hit earlier this set."
+**Not invented:** other weekends, other drivers' stints, FastF1 strategy notes that are not in our snapshots.
 
 ---
 
-## Phase 6 — Voice Optimisation During Gameplay
+## Phase 6 — Voice during a race ✅ Practical subset
 
-**Goal:** Full voice interaction while actively racing on PS5.
+**Delivered:**
+- Push-to-talk: `python3 -m src.main --mode v --ptt`
+- Mic does not open while `RadioQueue.speaking` is set (no feedback loop)
 
-**Tasks:**
-- Push-to-talk via keyboard shortcut (so mic only opens on button press)
-- Suppress mic input during engineer speech (prevents feedback loop)
-- Evaluate cloud TTS (ElevenLabs / Azure) for higher voice quality
-- Test at racing speed — response latency must stay under 1.5 seconds
+**Not in scope:** ElevenLabs / Azure cloud TTS. macOS `say` + pyttsx3 fallback stays.
 
 ---
 
 ## Phase 7 — Dockerization
 
-**Goal:** Package the entire system as a Docker container.
-
-**Tasks:**
-- Write `Dockerfile` with Python 3.11 base
-- Environment variable injection via `.env` or Docker secrets
-- Document UDP port forwarding for container networking
+**Out of scope.** Original build spec excluded K8s/dashboards/Docker.
 
 ---
 

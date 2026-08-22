@@ -24,7 +24,9 @@ The system connects directly to the Codemasters F1 24 UDP telemetry broadcast fr
 - **Fastest lap** — last-stint radio when session best is real (UDP grid or FastF1). Simulator has no grid — no invented time.
 - **Truthful telemetry** — UDP and FastF1 never overlay fabricated post-pit tyre state. Simulator-only pit FSM remains, because that source cannot pit itself.
 - **Intent layer** — "Box" / "Stay out" / "Push" are commands. GPT does not decide them.
-- **Non-blocking radio** — telemetry loop never waits on GPT or TTS. Priority queue drops stale chatter.
+- **Adaptive radio** — COMMAND / ALERT / ANALYTICAL from the trigger. GPT phrases; it does not pick the tone.
+- **Race memory** — this session's pits and stint lengths go on the radio. No other weekends.
+- **Non-blocking radio** — telemetry loop never waits on GPT or TTS. Priority queue drops stale chatter. Mic stays closed while the engineer is speaking (`--ptt` for push-to-talk).
 - **Session transcript** — JSONL of decisions, pits, and driver radio.
 - **FastF1 harness** — replay a historical (or fixture) race through the same planner and compare AI calls to observed stops.
 
@@ -79,6 +81,7 @@ Run:
 ```
 python3 -m src.main                  # interactive
 python3 -m src.main --source s --headless --no-voice
+python3 -m src.main --source u --mode v --ptt
 python3 -m src.harness.compare --year 2023 --event Monza --driver VER
 ```
 
@@ -345,11 +348,12 @@ The strategy engine speaks without being asked when any of these conditions are 
 | 1 | ✅ Complete | Simulated telemetry, GPT engineer, voice I/O |
 | 2 | ✅ Complete | Live UDP, truthful tyres, pit FSM for simulator only |
 | 3 | ✅ Complete | VSC, DRS, position, fuel save, push, FastF1 replay, fastest lap |
-| 4 | Planned | Adaptive communication modes (analytical / alert / command) |
-| 5 | Planned | Persistent race memory across full session |
-| 6 | Planned | Push-to-talk voice, cloud TTS evaluation |
+| 4 | ✅ Complete | Adaptive radio: COMMAND / ALERT / ANALYTICAL |
+| 5 | ✅ Complete | In-session race memory (pits, stints, position) |
+| 6 | ✅ Practical | Push-to-talk `--ptt`; mic muted during TTS. No cloud TTS |
 | 7 | Out of scope | Docker / K8s — not part of this project |
 | 8 | ✅ Complete | GitHub Actions: pytest + ruff on 3.10 / 3.11 |
+
 
 Full phase detail in [`docs/roadmap.md`](docs/roadmap.md).
 

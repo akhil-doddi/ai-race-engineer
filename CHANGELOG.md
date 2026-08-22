@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.5.0] — 2026-08-22 — Communication modes and race memory
+
+The original project: adaptive radio tone, remember this race, don't talk over yourself.
+
+### Added
+- `CommMode` ANALYTICAL / ALERT / COMMAND. Trigger picks the mode; GPT only phrases it
+- `RaceMemory` — pits, stint lengths, position swing. Injected as a `[RACE MEMORY]` block. This session only
+- `--ptt` push-to-talk (Enter, then speak)
+- Mic stays closed while the engineer is speaking
+
+### Honesty
+- Memory is this race, from telemetry we already had. We do not invent other weekends
+- Cloud TTS (ElevenLabs / Azure) is still out of scope
+- Docker / K8s / dashboards still out of scope
+
+---
+
 ## [0.4.3] — 2026-08-22 — Finish the original v0.4 spec
 
 Weather compounds are a pit call. Fastest lap is a radio call. The docs match the code.

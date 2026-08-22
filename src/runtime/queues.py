@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import queue
 import threading
-import time
 from dataclasses import dataclass, field
 from enum import IntEnum
 
@@ -34,6 +33,7 @@ class RadioMessage:
     created_lap: int = field(compare=False, default=0)
     ttl_laps: int = field(compare=False, default=2)
     droppable: bool = field(compare=False, default=True)
+    comm_mode: str = field(compare=False, default="")
 
 
 class RadioQueue:
@@ -107,7 +107,7 @@ class RadioWorker(threading.Thread):
             self.radio.speaking.set()
             try:
                 with hist_lock:
-                    reply, new_hist = self._ask(msg.prompt, state, history)
+                    reply, new_hist = self._ask(msg, state, history)
                     history[:] = new_hist
                 print(f"\n📻 Engineer ({msg.trigger}): {reply}\n")
                 self._speak(reply)

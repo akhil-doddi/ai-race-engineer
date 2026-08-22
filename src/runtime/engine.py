@@ -10,12 +10,14 @@ import logging
 import threading
 import time
 
+from src.communication.mode import mode_for_trigger
 from src.events.event_detector import get_event
-from src.models.decisions import Action, StrategyDecision
+from src.models.decisions import StrategyDecision
 from src.perception.degradation import DegradationTracker
 from src.perception.rivals import classify
 from src.race_state.state_manager import build_race_state
 from src.runtime.queues import Priority, RadioMessage, RadioQueue
+from src.session.memory import RaceMemory
 from src.session.transcript import Transcript
 from src.strategy.planner import StrategyPlanner, effective_pit_loss
 from src.strategy.strategy_tracker import StrategyTracker
@@ -51,6 +53,7 @@ class RaceEngine:
         self.tracker = StrategyTracker()
         self.planner = StrategyPlanner()
         self.deg = DegradationTracker()
+        self.memory = RaceMemory()
         self._lock = threading.Lock()
         self.latest_state = None
         self.latest_decision: StrategyDecision | None = None
@@ -76,6 +79,7 @@ class RaceEngine:
 
         picture = classify(state, effective_pit_loss(state))
         decision = self.planner.evaluate(state, deg, picture)
+        self.memory.observe(state, decision)
 
         with self._lock:
             self.latest_state = state
@@ -95,6 +99,7 @@ class RaceEngine:
                 created_lap=state.lap,
                 ttl_laps=20,
                 droppable=False,
+                comm_mode=mode_for_trigger("CHEQUERED").value,
             ))
             if self.transcript:
                 self.transcript.record("chequered", position=state.position, lap=state.lap)
@@ -137,7 +142,9 @@ class RaceEngine:
                 created_lap=state.lap,
                 ttl_laps=1 if pri >= Priority.NORMAL else 3,
                 droppable=pri >= Priority.NORMAL,
+                comm_mode=mode_for_trigger(trigger).value,
             ))
+            self.memory.note_radio(trigger, state, decision)
             if pri <= Priority.HIGH:
                 self.radio.clear_lower_than(int(pri))
             if self.transcript:
@@ -150,6 +157,7 @@ class RaceEngine:
                     pit_lap=decision.pit_lap,
                     compound=decision.compound,
                     mode=decision.mode.value,
+                    comm_mode=mode_for_trigger(trigger).value,
                     confidence=decision.confidence,
                     ers=decision.ers.mode.value if decision.ers else None,
                     ers_store=state.car.ers_percent,

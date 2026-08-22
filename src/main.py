@@ -13,6 +13,7 @@ import threading
 import time
 
 from src.communication.intent import Command, IntentKind, parse_intent
+from src.communication.mode import mode_for_trigger
 from src.communication.response_generator import ask_engineer, fallback_line
 from src.race_state.state_manager import build_race_state
 from src.runtime.engine import RaceEngine, monitor_loop
@@ -32,12 +33,23 @@ logging.basicConfig(
 log = logging.getLogger("race_engineer")
 
 
-def get_driver_input(mode: str) -> str:
+def get_driver_input(mode: str, *, ptt: bool = False, speaking=None) -> str:
     if mode == "text":
         try:
             return input("⌨️  You: ").strip()
         except EOFError:
             return "quit"
+    # Do not open the mic over TTS — that is the feedback loop.
+    if speaking is not None and speaking.is_set():
+        time.sleep(0.25)
+        return ""
+    if ptt:
+        try:
+            input("PTT — press Enter, then speak (or type quit): ")
+        except EOFError:
+            return "quit"
+        if speaking is not None and speaking.is_set():
+            return ""
     return listen()
 
 
@@ -75,7 +87,6 @@ def _setup_fastf1_replay(year=None, event=None, driver=None, speed=3.0) -> FastF
 
 def _command_prompt(command: Command, engine: RaceEngine) -> str:
     d = engine.latest_decision
-    state = engine.latest_state
     if command == Command.BOX:
         cpd = (d.compound if d else None) or "the next set"
         return (
@@ -111,6 +122,7 @@ def main(argv=None) -> None:
     parser.add_argument("--driver", type=str)
     parser.add_argument("--speed", type=float, default=3.0, help="FastF1 seconds per lap")
     parser.add_argument("--no-voice", action="store_true")
+    parser.add_argument("--ptt", action="store_true", help="Push-to-talk: Enter, then speak")
     parser.add_argument("--transcript", type=str, default=None)
     parser.add_argument("--headless", action="store_true", help="No driver input loop (replay/demo)")
     args = parser.parse_args(argv)
@@ -161,12 +173,18 @@ def main(argv=None) -> None:
     def get_context():
         return engine.latest_state, history, history_lock
 
-    def ask_fn(prompt, state, hist):
+    def ask_fn(msg, state, hist):
+        trigger = getattr(msg, "trigger", "RADIO")
+        comm = mode_for_trigger(trigger)
         try:
-            return ask_engineer(prompt, state, hist, engine.latest_decision)
+            return ask_engineer(
+                msg.prompt, state, hist, engine.latest_decision,
+                comm_mode=comm,
+                memory_block=engine.memory.radio_block(),
+            )
         except Exception as exc:
             log.warning("GPT unavailable: %s", exc)
-            return fallback_line(engine.latest_decision, "RADIO"), hist
+            return fallback_line(engine.latest_decision, trigger), hist
 
     def speak_fn(text):
         if args.no_voice:
@@ -184,7 +202,8 @@ def main(argv=None) -> None:
     )
     monitor.start()
 
-    print(f"{'🎙️  Voice' if mode == 'voice' else '⌨️  Text'} mode. Engineer is live.\n")
+    ptt_note = " | PTT: Enter then speak" if args.ptt else ""
+    print(f"{'🎙️  Voice' if mode == 'voice' else '⌨️  Text'} mode. Engineer is live.{ptt_note}\n")
     print("Commands: box | stay out | push | save tyres | fuel save | harvest | deploy | status | quit\n")
 
     if args.headless:
@@ -205,7 +224,7 @@ def main(argv=None) -> None:
 
     try:
         while True:
-            driver_input = get_driver_input(mode)
+            driver_input = get_driver_input(mode, ptt=args.ptt, speaking=radio.speaking)
             if not driver_input:
                 continue
             if driver_input.lower() in {"quit", "exit", "q"}:
@@ -218,6 +237,11 @@ def main(argv=None) -> None:
                               command=intent.command.value if intent.command else None)
 
             state = engine.latest_state or build_race_state(controller.get_snapshot())
+            trigger = (
+                f"DRIVER_{intent.command.value}"
+                if intent.kind == IntentKind.COMMAND and intent.command
+                else "DRIVER_Q"
+            )
 
             if intent.kind == IntentKind.COMMAND and intent.command == Command.BOX:
                 if controller.emulates_pits and not controller.is_pitting:
@@ -232,6 +256,7 @@ def main(argv=None) -> None:
                     created_lap=state.lap,
                     ttl_laps=2,
                     droppable=False,
+                    comm_mode=mode_for_trigger("DRIVER_BOX").value,
                 ))
                 continue
 
@@ -239,7 +264,7 @@ def main(argv=None) -> None:
                 radio.put(RadioMessage(
                     priority=int(Priority.HIGH),
                     created_at=time.time(),
-                    trigger=f"DRIVER_{intent.command.value}",
+                    trigger=trigger,
                     prompt=_command_prompt(intent.command, engine) or (
                         f"[ENGINEER BRIEFING] Driver said: {driver_input}. "
                         f"Acknowledge using the current plan. One sentence."
@@ -247,6 +272,7 @@ def main(argv=None) -> None:
                     created_lap=state.lap,
                     ttl_laps=2,
                     droppable=False,
+                    comm_mode=mode_for_trigger(trigger).value,
                 ))
                 continue
 
@@ -259,6 +285,7 @@ def main(argv=None) -> None:
                 created_lap=state.lap,
                 ttl_laps=3,
                 droppable=True,
+                comm_mode=mode_for_trigger("DRIVER_Q").value,
             ))
     except KeyboardInterrupt:
         print("\n🛑 Session ended.")
