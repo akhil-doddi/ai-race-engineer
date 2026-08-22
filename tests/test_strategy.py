@@ -184,7 +184,7 @@ class TestPitNow:
         tracker._approaching_called = True  # skip PIT_APPROACHING for this test
 
         state = _race_state({"lap": 20, "laps_remaining": 10})
-        ev = _event({"should_pit": True})
+        ev = _event({"should_pit": True, "laps_left_on_tyre": 0})
         triggers = tracker.evaluate(state, ev)
         assert "PIT_NOW" in triggers
 
@@ -208,7 +208,7 @@ class TestPitNow:
         tracker._approaching_called = True
 
         state20 = _race_state({"lap": 20, "laps_remaining": 10})
-        ev = _event({"should_pit": True})
+        ev = _event({"should_pit": True, "laps_left_on_tyre": 0})
         triggers_lap20 = tracker.evaluate(state20, ev)
         assert "PIT_NOW" in triggers_lap20
 
@@ -357,7 +357,7 @@ class TestFinishRace:
         tracker._initial_brief_done = True
         tracker.planned_pit_lap = 30
         state = _race_state({"lap": 27, "laps_remaining": 30})  # mid-race
-        ev = _event({"race_phase": "mid", "endgame_override": False})
+        ev = _event({"race_phase": "mid", "endgame_override": False, "laps_left_on_tyre": 3})
         triggers = tracker.evaluate(state, ev)
         assert "FINISH_RACE" not in triggers
         assert "PIT_APPROACHING" in triggers   # normal flow still works

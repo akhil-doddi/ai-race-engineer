@@ -114,7 +114,7 @@ class TestListen:
         mock_recogniser.listen.return_value = mock_audio
         mock_recogniser.recognize_google.return_value = "what lap are we on"
 
-        with patch("src.voice.voice_input.sr.Recognizer", return_value=mock_recogniser), \
+        with patch("src.voice.voice_input._recognizer", mock_recogniser), \
              patch("src.voice.voice_input.sr.Microphone"):
             from src.voice import voice_input
             result = voice_input.listen()
@@ -126,7 +126,7 @@ class TestListen:
         mock_recogniser = MagicMock()
         mock_recogniser.listen.side_effect = Exception("No microphone found")
 
-        with patch("src.voice.voice_input.sr.Recognizer", return_value=mock_recogniser), \
+        with patch("src.voice.voice_input._recognizer", mock_recogniser), \
              patch("src.voice.voice_input.sr.Microphone"):
             from src.voice import voice_input
             result = voice_input.listen()
@@ -142,7 +142,7 @@ class TestListen:
         mock_recogniser.listen.return_value = mock_audio
         mock_recogniser.recognize_google.side_effect = sr.UnknownValueError()
 
-        with patch("src.voice.voice_input.sr.Recognizer", return_value=mock_recogniser), \
+        with patch("src.voice.voice_input._recognizer", mock_recogniser), \
              patch("src.voice.voice_input.sr.Microphone"):
             from src.voice import voice_input
             result = voice_input.listen()

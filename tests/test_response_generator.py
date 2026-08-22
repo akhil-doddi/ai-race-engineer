@@ -140,8 +140,8 @@ class TestAskEngineerMocked:
 
         mock_response = self._mock_openai_response("You're in P4, 43 laps remaining.")
 
-        with patch("src.communication.response_generator.client") as mock_client:
-            mock_client.chat.completions.create.return_value = mock_response
+        with patch("src.communication.response_generator.get_client") as mock_get:
+            mock_get.return_value.chat.completions.create.return_value = mock_response
             reply, history = ask_engineer("what lap are we on?", _race_state(), [])
 
         assert isinstance(reply, str)
@@ -153,8 +153,8 @@ class TestAskEngineerMocked:
 
         mock_response = self._mock_openai_response("Tyres are at 68%, looking good.")
 
-        with patch("src.communication.response_generator.client") as mock_client:
-            mock_client.chat.completions.create.return_value = mock_response
+        with patch("src.communication.response_generator.get_client") as mock_get:
+            mock_get.return_value.chat.completions.create.return_value = mock_response
             _, history = ask_engineer("how are the tyres?", _race_state(), [])
 
         # Should have: 1 user message + 1 assistant message = 2 entries
@@ -169,8 +169,8 @@ class TestAskEngineerMocked:
         mock_response = self._mock_openai_response("Confirmed.")
 
         history = []
-        with patch("src.communication.response_generator.client") as mock_client:
-            mock_client.chat.completions.create.return_value = mock_response
+        with patch("src.communication.response_generator.get_client") as mock_get:
+            mock_get.return_value.chat.completions.create.return_value = mock_response
             for question in ["q1", "q2", "q3"]:
                 _, history = ask_engineer(question, _race_state(), history)
 
@@ -189,8 +189,8 @@ class TestAskEngineerMocked:
             call_messages.append(kwargs["messages"])
             return mock_response
 
-        with patch("src.communication.response_generator.client") as mock_client:
-            mock_client.chat.completions.create.side_effect = capture_call
+        with patch("src.communication.response_generator.get_client") as mock_get:
+            mock_get.return_value.chat.completions.create.side_effect = capture_call
             for i in range(15):
                 _, history = ask_engineer(f"question {i}", _race_state(), history)
 

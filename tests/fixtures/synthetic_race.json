@@ -1,0 +1,1852 @@
+[
+  {
+    "lap": 1,
+    "total_laps": 50,
+    "laps_remaining": 49,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 100.0,
+    "tire_age_laps": 0,
+    "fuel": 98.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 91.8,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 4
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 2,
+    "total_laps": 50,
+    "laps_remaining": 48,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 96.2,
+    "tire_age_laps": 1,
+    "fuel": 96.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 91.88,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 5
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 3,
+    "total_laps": 50,
+    "laps_remaining": 47,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 92.4,
+    "tire_age_laps": 2,
+    "fuel": 94.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 91.96,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 6
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 4,
+    "total_laps": 50,
+    "laps_remaining": 46,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 88.6,
+    "tire_age_laps": 3,
+    "fuel": 92.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.03999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 7
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 5,
+    "total_laps": 50,
+    "laps_remaining": 45,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 84.8,
+    "tire_age_laps": 4,
+    "fuel": 90.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.11999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 8
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 1
+      }
+    ]
+  },
+  {
+    "lap": 6,
+    "total_laps": 50,
+    "laps_remaining": 44,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 81.0,
+    "tire_age_laps": 5,
+    "fuel": 88.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.2,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 9
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 2
+      }
+    ]
+  },
+  {
+    "lap": 7,
+    "total_laps": 50,
+    "laps_remaining": 43,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 77.2,
+    "tire_age_laps": 6,
+    "fuel": 86.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.28,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 10
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 3
+      }
+    ]
+  },
+  {
+    "lap": 8,
+    "total_laps": 50,
+    "laps_remaining": 42,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 73.4,
+    "tire_age_laps": 7,
+    "fuel": 84.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.36,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 11
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 4
+      }
+    ]
+  },
+  {
+    "lap": 9,
+    "total_laps": 50,
+    "laps_remaining": 41,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 69.6,
+    "tire_age_laps": 8,
+    "fuel": 82.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.44,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 12
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 5
+      }
+    ]
+  },
+  {
+    "lap": 10,
+    "total_laps": 50,
+    "laps_remaining": 40,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 65.80000000000001,
+    "tire_age_laps": 9,
+    "fuel": 80.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.52,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 13
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 6
+      }
+    ]
+  },
+  {
+    "lap": 11,
+    "total_laps": 50,
+    "laps_remaining": 39,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 62.0,
+    "tire_age_laps": 10,
+    "fuel": 78.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.6,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 14
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 7
+      }
+    ]
+  },
+  {
+    "lap": 12,
+    "total_laps": 50,
+    "laps_remaining": 38,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 58.2,
+    "tire_age_laps": 11,
+    "fuel": 76.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.67999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 15
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 8
+      }
+    ]
+  },
+  {
+    "lap": 13,
+    "total_laps": 50,
+    "laps_remaining": 37,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 54.400000000000006,
+    "tire_age_laps": 12,
+    "fuel": 74.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.75999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 16
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 9
+      }
+    ]
+  },
+  {
+    "lap": 14,
+    "total_laps": 50,
+    "laps_remaining": 36,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 50.6,
+    "tire_age_laps": 13,
+    "fuel": 72.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.84,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 17
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 10
+      }
+    ]
+  },
+  {
+    "lap": 15,
+    "total_laps": 50,
+    "laps_remaining": 35,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 46.800000000000004,
+    "tire_age_laps": 14,
+    "fuel": 70.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.92,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 18
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 11
+      }
+    ]
+  },
+  {
+    "lap": 16,
+    "total_laps": 50,
+    "laps_remaining": 34,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 43.0,
+    "tire_age_laps": 15,
+    "fuel": 68.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 110.0,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "safety_car",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 19
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 12
+      }
+    ]
+  },
+  {
+    "lap": 17,
+    "total_laps": 50,
+    "laps_remaining": 33,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 39.2,
+    "tire_age_laps": 16,
+    "fuel": 66.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 110.0,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "safety_car",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 20
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 13
+      }
+    ]
+  },
+  {
+    "lap": 18,
+    "total_laps": 50,
+    "laps_remaining": 32,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 35.400000000000006,
+    "tire_age_laps": 17,
+    "fuel": 64.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.16,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 21
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 14
+      }
+    ]
+  },
+  {
+    "lap": 19,
+    "total_laps": 50,
+    "laps_remaining": 31,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 31.60000000000001,
+    "tire_age_laps": 18,
+    "fuel": 62.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.24,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 22
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 15
+      }
+    ]
+  },
+  {
+    "lap": 20,
+    "total_laps": 50,
+    "laps_remaining": 30,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 27.799999999999997,
+    "tire_age_laps": 19,
+    "fuel": 60.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.32,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 23
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 16
+      }
+    ]
+  },
+  {
+    "lap": 21,
+    "total_laps": 50,
+    "laps_remaining": 29,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Medium",
+    "tire_wear": 24.0,
+    "tire_age_laps": 20,
+    "fuel": 58.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.39999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 24
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 17
+      }
+    ]
+  },
+  {
+    "lap": 22,
+    "total_laps": 50,
+    "laps_remaining": 28,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 100.0,
+    "tire_age_laps": 0,
+    "fuel": 56.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 91.8,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": true,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 4
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 23,
+    "total_laps": 50,
+    "laps_remaining": 27,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 96.2,
+    "tire_age_laps": 1,
+    "fuel": 54.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 91.88,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 5
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 24,
+    "total_laps": 50,
+    "laps_remaining": 26,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 92.4,
+    "tire_age_laps": 2,
+    "fuel": 52.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 91.96,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 6
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 25,
+    "total_laps": 50,
+    "laps_remaining": 25,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 88.6,
+    "tire_age_laps": 3,
+    "fuel": 50.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.03999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 7
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 0
+      }
+    ]
+  },
+  {
+    "lap": 26,
+    "total_laps": 50,
+    "laps_remaining": 24,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 84.8,
+    "tire_age_laps": 4,
+    "fuel": 48.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.11999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 8
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 1
+      }
+    ]
+  },
+  {
+    "lap": 27,
+    "total_laps": 50,
+    "laps_remaining": 23,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 81.0,
+    "tire_age_laps": 5,
+    "fuel": 46.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.2,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 9
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 2
+      }
+    ]
+  },
+  {
+    "lap": 28,
+    "total_laps": 50,
+    "laps_remaining": 22,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 77.2,
+    "tire_age_laps": 6,
+    "fuel": 44.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.28,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 10
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 3
+      }
+    ]
+  },
+  {
+    "lap": 29,
+    "total_laps": 50,
+    "laps_remaining": 21,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 73.4,
+    "tire_age_laps": 7,
+    "fuel": 42.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.36,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 11
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 4
+      }
+    ]
+  },
+  {
+    "lap": 30,
+    "total_laps": 50,
+    "laps_remaining": 20,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 69.6,
+    "tire_age_laps": 8,
+    "fuel": 40.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.44,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 12
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 5
+      }
+    ]
+  },
+  {
+    "lap": 31,
+    "total_laps": 50,
+    "laps_remaining": 19,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 65.80000000000001,
+    "tire_age_laps": 9,
+    "fuel": 38.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.52,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 13
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 6
+      }
+    ]
+  },
+  {
+    "lap": 32,
+    "total_laps": 50,
+    "laps_remaining": 18,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 62.0,
+    "tire_age_laps": 10,
+    "fuel": 36.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.6,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 14
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 7
+      }
+    ]
+  },
+  {
+    "lap": 33,
+    "total_laps": 50,
+    "laps_remaining": 17,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 58.2,
+    "tire_age_laps": 11,
+    "fuel": 34.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.67999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 15
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 8
+      }
+    ]
+  },
+  {
+    "lap": 34,
+    "total_laps": 50,
+    "laps_remaining": 16,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 54.400000000000006,
+    "tire_age_laps": 12,
+    "fuel": 32.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.75999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 16
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 9
+      }
+    ]
+  },
+  {
+    "lap": 35,
+    "total_laps": 50,
+    "laps_remaining": 15,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 50.6,
+    "tire_age_laps": 13,
+    "fuel": 30.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.84,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 17
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 10
+      }
+    ]
+  },
+  {
+    "lap": 36,
+    "total_laps": 50,
+    "laps_remaining": 14,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 46.800000000000004,
+    "tire_age_laps": 14,
+    "fuel": 28.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 92.92,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 18
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 11
+      }
+    ]
+  },
+  {
+    "lap": 37,
+    "total_laps": 50,
+    "laps_remaining": 13,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 43.0,
+    "tire_age_laps": 15,
+    "fuel": 26.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.0,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 19
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 12
+      }
+    ]
+  },
+  {
+    "lap": 38,
+    "total_laps": 50,
+    "laps_remaining": 12,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 39.2,
+    "tire_age_laps": 16,
+    "fuel": 24.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.08,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 20
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 13
+      }
+    ]
+  },
+  {
+    "lap": 39,
+    "total_laps": 50,
+    "laps_remaining": 11,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 35.400000000000006,
+    "tire_age_laps": 17,
+    "fuel": 22.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.16,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 21
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 14
+      }
+    ]
+  },
+  {
+    "lap": 40,
+    "total_laps": 50,
+    "laps_remaining": 10,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 31.60000000000001,
+    "tire_age_laps": 18,
+    "fuel": 20.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.24,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 22
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 15
+      }
+    ]
+  },
+  {
+    "lap": 41,
+    "total_laps": 50,
+    "laps_remaining": 9,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 27.799999999999997,
+    "tire_age_laps": 19,
+    "fuel": 18.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.32,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 23
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 16
+      }
+    ]
+  },
+  {
+    "lap": 42,
+    "total_laps": 50,
+    "laps_remaining": 8,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 24.0,
+    "tire_age_laps": 20,
+    "fuel": 16.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.39999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 24
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 17
+      }
+    ]
+  },
+  {
+    "lap": 43,
+    "total_laps": 50,
+    "laps_remaining": 7,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 20.200000000000003,
+    "tire_age_laps": 21,
+    "fuel": 14.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.48,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 25
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 18
+      }
+    ]
+  },
+  {
+    "lap": 44,
+    "total_laps": 50,
+    "laps_remaining": 6,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 22,
+    "fuel": 12.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.56,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 26
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 19
+      }
+    ]
+  },
+  {
+    "lap": 45,
+    "total_laps": 50,
+    "laps_remaining": 5,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 23,
+    "fuel": 10.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.64,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 27
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 20
+      }
+    ]
+  },
+  {
+    "lap": 46,
+    "total_laps": 50,
+    "laps_remaining": 4,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 24,
+    "fuel": 8.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.72,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 28
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 21
+      }
+    ]
+  },
+  {
+    "lap": 47,
+    "total_laps": 50,
+    "laps_remaining": 3,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 25,
+    "fuel": 6.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.8,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 29
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 22
+      }
+    ]
+  },
+  {
+    "lap": 48,
+    "total_laps": 50,
+    "laps_remaining": 2,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 26,
+    "fuel": 4.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.88,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 30
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 23
+      }
+    ]
+  },
+  {
+    "lap": 49,
+    "total_laps": 50,
+    "laps_remaining": 1,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 27,
+    "fuel": 2.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 93.96,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 31
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 24
+      }
+    ]
+  },
+  {
+    "lap": 50,
+    "total_laps": 50,
+    "laps_remaining": 0,
+    "position": 4,
+    "gap_ahead": 2.5,
+    "gap_behind": 1.6,
+    "tire_compound": "Hard",
+    "tire_wear": 18.0,
+    "tire_age_laps": 28,
+    "fuel": 0.0,
+    "fuel_per_lap": 2.0,
+    "last_lap_time": "1:32.000",
+    "last_lap_seconds": 94.03999999999999,
+    "best_lap_time": "1:31.500",
+    "lap_delta": "+0.400",
+    "speed": 250,
+    "gear": 6,
+    "drs": false,
+    "track_status": "green",
+    "pit_this_lap": false,
+    "source": "fixture",
+    "rivals": [
+      {
+        "position": 3,
+        "gap_to_us": -2.5,
+        "compound": "Medium",
+        "tyre_age": 32
+      },
+      {
+        "position": 5,
+        "gap_to_us": 1.6,
+        "compound": "Hard",
+        "tyre_age": 25
+      }
+    ]
+  }
+]

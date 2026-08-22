@@ -72,13 +72,13 @@ class TestTelemetrySimulator:
 
     def test_format_laptime_produces_correct_string(self):
         """92.5 seconds → '1:32.500'"""
-        result = self.sim._format_laptime(92.5)
+        result = self.sim._fmt_laptime(92.5)
         assert result == "1:32.500", f"Unexpected format: {result}"
 
     def test_parse_laptime_round_trips(self):
         """Parsing the formatted time should return the original seconds."""
         original = 91.456
-        formatted = self.sim._format_laptime(original)
+        formatted = self.sim._fmt_laptime(original)
         parsed = self.sim._parse_laptime(formatted)
         assert abs(parsed - original) < 0.001, f"Round-trip error: {parsed} vs {original}"
 
@@ -139,8 +139,11 @@ class TestBuildRaceState:
             raw.update(overrides)
         return raw
 
-    def test_returns_dict(self):
-        assert isinstance(build_race_state(self._valid_raw()), dict)
+    def test_returns_race_state(self):
+        state = build_race_state(self._valid_raw())
+        assert state["lap"] == 10
+        assert hasattr(state, "tyres")
+        assert state.tyres.compound == "Medium"
 
     def test_all_required_keys_present(self):
         state = build_race_state(self._valid_raw())
@@ -255,7 +258,7 @@ class TestGetEvent:
 
     def test_race_phase_mid_during_normal_race(self):
         """Mid-race state should return phase 'mid'."""
-        event = self.get_event(self._race_state())   # lap 20/58, 38 remaining
+        event = self.get_event(self._race_state({"lap": 28, "laps_remaining": 30, "total_laps": 58}))
         assert event["race_phase"] == "mid"
 
     def test_race_phase_endgame_in_final_10_laps(self):
@@ -433,6 +436,8 @@ class TestTelemetryController:
             }
         mock = MagicMock()
         mock.get_snapshot.return_value = dict(snapshot)
+        mock.emulates_pits = True
+        mock.source_name = "simulator"
         return mock
 
     def test_get_snapshot_returns_dict(self):
