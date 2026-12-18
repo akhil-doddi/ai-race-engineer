@@ -39,7 +39,7 @@ Understanding the reasoning helps future contributors maintain the system's inte
 
 **Why:** The official F1 game (Codemasters/EA) broadcasts structured telemetry packets at up to 60Hz via UDP on port 20777. This is the same data source used by professional F1 teams and sim racing teams globally. It is well-documented, low-latency, and requires no additional hardware — just a network configuration change in the game settings.
 
-**How it works:** PS5 broadcasts UDP packets to the local network. The PC listens on the same network, receives packets, and parses them. No cable required — WiFi on the same router is sufficient.
+**How it works:** PS5 broadcasts UDP packets to the local network. The PC listens on the same network, receives packets, and parses them. The network must allow local traffic between devices. Confirm receipt using the standalone checker.
 
 ---
 
@@ -181,6 +181,8 @@ Understanding the reasoning helps future contributors maintain the system's inte
 
 ## ADR-017: FastF1 as a Third Telemetry Source — Same Interface, Different Origin
 
+**Superseded for live startup by ADR-026.**
+
 **Decision:** `FastF1Replay` in `src/telemetry/fastf1_replay.py` implements the same `start()` / `stop()` / `get_snapshot()` interface as `udp_listener.py` and `simulator.py`. It is treated by every layer above it as just another telemetry source. No upstream layer was modified to accommodate it.
 
 **Why the same interface matters:** The Race State Builder (`state_manager.py`) receives a raw dict and does not know — or care — which source produced it. The TelemetryController wraps any source with the same proxy logic. This is the payoff of ADR-003: adding a third data source is a single new file + a menu option in `main.py`. Zero changes to event_detector, strategy_tracker, or the AI layer.
@@ -275,3 +277,9 @@ Understanding the reasoning helps future contributors maintain the system's inte
 **Why not a vector store:** The original spec forbade extra infra. "Last Medium ran 18 laps" is a counter, not an embedding.
 
 ---
+
+## ADR-026: Separate console, test and historical feeds
+
+The local sender advances laps on a timer. Live UDP excludes loopback by default and supports a console IP filter. The simulator requires explicit selection. Historical analysis runs through the optional comparison harness. A missing signal pauses new strategy decisions. No source falls back to another.
+
+Player incidents need low latency. The receiver prints fixed alerts on packet arrival and queues short local speech. This avoids a model round trip for incident phrasing. Speech shares the existing single worker and can expire during a long call. See [architecture](architecture.md) for details.

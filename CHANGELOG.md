@@ -5,6 +5,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased]
+
+### Added
+- Standalone PS5 signal checker with sender IP, lap, formation and speed. Optional console IP filtering and an offline Mac incident demo.
+- Player collision and track-limits alerts with immediate terminal output and queued local speech.
+
+### Changed
+- Live UDP ignores loopback and pauses new strategy decisions for missing or stale streams, formation and lap zero. Use `--test-udp` for the bundled UDP sender.
+- Historical replay moved to the optional comparison harness. The main command no longer accepts `--source f` or its replay flags.
+
+### Fixed
+- Corrected F1 24 damage stride, wheel ordering and whole-minute gaps. Added independent packet fixtures and loopback tests.
+
+### Verification
+- Automated tests cover synthetic traffic. Live PS5 and macOS audio checks remain open. See [START-HERE.md](START-HERE.md).
+
 ## [0.5.0] — 2026-08-22 — Communication modes and race memory
 
 The original project: adaptive radio tone, remember this race, don't talk over yourself.

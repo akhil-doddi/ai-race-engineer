@@ -45,6 +45,9 @@ class TelemetryController:
         raw = self._source.get_snapshot()
         raw.setdefault("source", getattr(self._source, "source_name", "unknown"))
 
+        if raw.get("udp_missing") or raw.get("track_status") == "formation":
+            return raw
+
         if not self.emulates_pits:
             # Truthful path. Detect a real pit from telemetry, fire callback
             # once when the car leaves the pit lane / tyre age resets.

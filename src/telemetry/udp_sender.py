@@ -41,7 +41,7 @@ import time
 import random
 import argparse
 
-from src.models.constants import ERS_CAPACITY_J, UDP_CAR_STATUS_FMT
+from src.models.constants import ERS_CAPACITY_J, UDP_CAR_STATUS_FMT, UDP_CAR_DAMAGE_FMT
 
 # ---------------------------------------------------------------------------
 # Struct format strings — must match udp_listener.py exactly.
@@ -51,7 +51,7 @@ HEADER_FMT       = "<HBBBBBQfIIBB"
 LAP_DATA_FMT     = "<IIHBHBHBHBfffBBBBBBBBBBBBBBBHHBfB"
 CAR_TELEMETRY_FMT = "<HfffBbHBBHHHHHBBBBBBBBHffffBBBB"
 CAR_STATUS_FMT   = UDP_CAR_STATUS_FMT
-CAR_DAMAGE_FMT   = "<ffff22B"
+CAR_DAMAGE_FMT   = UDP_CAR_DAMAGE_FMT
 
 # Packet IDs — matches the spec's packetId field.
 PACKET_ID_SESSION      = 1
@@ -404,14 +404,17 @@ def _build_lap_data_packet(state: RaceSimState) -> bytes:
         0, 0.0, 255,                        # pitPen, speedTrap, speedTrapLap
     )
 
+    ahead_min, ahead_ms = divmod(state.gap_ahead_ms, 60000)
+    behind_min, behind_ms = divmod(state.gap_behind_ms, 60000)
+
     # Build the player's accurate LapData entry
     player_lap = struct.pack(LAP_DATA_FMT,
         state.last_lap_ms,      # lastLapTimeInMS
         0,                      # currentLapTimeInMS (not tracking mid-lap time)
         0, 0,                   # sector1TimeInMS, sector1TimeMinutes
         0, 0,                   # sector2TimeInMS, sector2TimeMinutes
-        state.gap_ahead_ms,     # deltaToCarInFrontInMS — gap to car ahead
-        0,                      # deltaToCarInFrontMinutes
+        ahead_ms,               # deltaToCarInFrontInMS — gap to car ahead
+        ahead_min,              # deltaToCarInFrontMinutes
         0, 0,                   # deltaToRaceLeaderInMS, Minutes
         0.0, 0.0, 0.0,          # lapDistance, totalDistance, safetyCarDelta
         state.position,         # carPosition
@@ -433,8 +436,8 @@ def _build_lap_data_packet(state: RaceSimState) -> bytes:
     car_behind_lap = struct.pack(LAP_DATA_FMT,
         state.last_lap_ms + random.randint(500, 3000),  # slightly slower
         0, 0, 0, 0, 0,
-        state.gap_behind_ms,    # deltaToCarInFrontInMS = gap between them and us
-        0, 0, 0,
+        behind_ms, behind_min,  # gap from the following car to the player
+        0, 0,
         0.0, 0.0, 0.0,
         state.position + 1,     # carPosition = player's position + 1
         state.lap,
@@ -562,18 +565,11 @@ def _build_car_damage_packet(state: RaceSimState) -> bytes:
     header = _build_header(PACKET_ID_CAR_DAMAGE, player_idx, state)
 
     # Blank damage for all non-player cars (no wear)
-    blank_damage = struct.pack(CAR_DAMAGE_FMT,
-        0.0, 0.0, 0.0, 0.0,   # tyresWear[4] = no wear
-        *([0] * 22),           # all other damage fields = 0
-    )
-
-    # Player's accurate tyre wear
-    player_damage = struct.pack(CAR_DAMAGE_FMT,
-        state.tyre_wear_fl,   # FL wear %
-        state.tyre_wear_fr,   # FR wear %
-        state.tyre_wear_rl,   # RL wear %
-        state.tyre_wear_rr,   # RR wear %
-        *([0] * 22),          # no other damage
+    blank_damage = bytes(struct.calcsize(CAR_DAMAGE_FMT))
+    player_damage = struct.pack(
+        CAR_DAMAGE_FMT,
+        state.tyre_wear_rl, state.tyre_wear_rr,
+        state.tyre_wear_fl, state.tyre_wear_fr,
     )
 
     damage_array = player_damage + blank_damage * 21

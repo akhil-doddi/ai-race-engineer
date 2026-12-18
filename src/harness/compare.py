@@ -109,7 +109,12 @@ def main(argv=None) -> int:
     if args.fixture:
         snapshots = json.loads(Path(args.fixture).read_text(encoding="utf-8"))
     elif args.year and args.event and args.driver:
-        snapshots = _load_fastf1(args.year, args.event, args.driver.upper())
+        try:
+            snapshots = _load_fastf1(args.year, args.event, args.driver.upper())
+        except ModuleNotFoundError as exc:
+            if exc.name not in {"fastf1", "pandas"}:
+                raise
+            parser.error("Historical comparison requires: python -m pip install -r requirements-replay.txt")
     else:
         parser.error("Provide --fixture or --year --event --driver")
         return 2

@@ -14,10 +14,6 @@ pyttsx3>=2.90
 # Environment variable loading — reads API keys from .env file
 python-dotenv>=1.0.0
 
-# FastF1 — historical F1 race data replay
-# Docs: https://docs.fastf1.dev
-fastf1>=3.3.0
-
 # Tests / lint (CI)
 pytest>=8.0.0
 ruff>=0.6.0

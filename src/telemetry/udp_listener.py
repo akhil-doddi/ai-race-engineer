@@ -39,13 +39,14 @@ REFERENCE: https://answers.ea.com/t5/General-Discussion/F1-24-UDP-Specification/
 """
 
 import socket
+from check_ps5 import Signal
 import struct
 import threading
 import time
 
 from config.settings import UDP_HOST, UDP_PORT, TOTAL_LAPS, BASE_LAP_TIME
 from src.models.constants import (
-    ERS_CAPACITY_J, TYRE_COMPOUND_MAP, WEATHER_MAP, UDP_CAR_STATUS_FMT,
+    ERS_CAPACITY_J, TYRE_COMPOUND_MAP, WEATHER_MAP, UDP_CAR_STATUS_FMT, UDP_CAR_DAMAGE_FMT,
 )
 
 
@@ -86,7 +87,7 @@ SESSION_EARLY_SIZE = struct.calcsize(SESSION_EARLY_FMT)   # 4 bytes
 #   0 = No safety car
 #   1 = Full safety car
 #   2 = Virtual safety car (VSC)
-#   3 = Formation lap safety car  (treated same as full SC for strategy)
+#   3 = Formation lap safety car (hold race strategy)
 SESSION_SC_OFFSET = 124
 
 # LapData: 57 bytes per car, 22 cars in the array.
@@ -103,10 +104,10 @@ CAR_TELEMETRY_SIZE = struct.calcsize(CAR_TELEMETRY_FMT)   # 60 bytes
 CAR_STATUS_FMT  = UDP_CAR_STATUS_FMT
 CAR_STATUS_SIZE = struct.calcsize(CAR_STATUS_FMT)
 
-# CarDamageData: 38 bytes per car.
+# CarDamageData: 42 bytes per car.
 # Contains tyre wear (%) for all 4 corners.
-CAR_DAMAGE_FMT  = "<ffff22B"
-CAR_DAMAGE_SIZE = struct.calcsize(CAR_DAMAGE_FMT)   # 38 bytes
+CAR_DAMAGE_FMT  = UDP_CAR_DAMAGE_FMT
+CAR_DAMAGE_SIZE = struct.calcsize(CAR_DAMAGE_FMT)   # 42 bytes
 
 # Packet ID constants — matches the spec's packetId field in the header.
 PACKET_ID_SESSION     = 1
@@ -131,8 +132,12 @@ class UDPTelemetryListener:
         listener.stop()           # closes socket, thread exits
     """
 
-    def __init__(self):
+    def __init__(self, *, expected=None, allow_local=True, on_alert=None):
+        self.on_alert = on_alert
         self.running = False
+        self._signal = Signal(expected=expected, allow_local=allow_local)
+        self._reported = set()
+        self._signal_lock = threading.Lock()
         self.sock    = None
         self.emulates_pits = False
         self.source_name = "udp"
@@ -212,7 +217,7 @@ class UDPTelemetryListener:
         self.running = True
         self._thread = threading.Thread(target=self._listen_loop, daemon=True)
         self._thread.start()
-        print(f"📡 UDP listener bound to port {UDP_PORT} — waiting for PS5 packets...")
+        print(f"📡 UDP listener bound to port {UDP_PORT} — waiting for telemetry...")
 
     def stop(self):
         """Stop the listener thread and close the socket."""
@@ -225,8 +230,12 @@ class UDPTelemetryListener:
         Return a frozen copy of the current telemetry state.
         Thread-safe: acquires lock so the caller never sees a half-written update.
         """
-        with self._lock:
-            return self.data.copy()
+        with self._signal_lock, self._lock:
+            snapshot = self.data.copy()
+            if self.running:
+                snapshot["udp_sender"] = self._signal.identity[0] if self._signal.identity else None
+                snapshot["udp_missing"] = self._signal.missing(time.monotonic())
+            return snapshot
 
     # -----------------------------------------------------------------------
     # Background listener loop
@@ -240,7 +249,7 @@ class UDPTelemetryListener:
         while self.running:
             try:
                 # Receive up to 4096 bytes (largest F1 packet is ~1464 bytes)
-                raw_bytes, _ = self.sock.recvfrom(4096)
+                raw_bytes, peer = self.sock.recvfrom(4096)
             except socket.timeout:
                 # Normal — fires every 2 seconds when no packet received.
                 # Lets us check self.running so stop() works cleanly.
@@ -249,37 +258,31 @@ class UDPTelemetryListener:
                 # Socket was closed by stop() — exit thread.
                 break
 
-            # Every packet starts with the same 29-byte header.
-            # If the packet is shorter than the header, it's malformed — skip it.
-            if len(raw_bytes) < HEADER_SIZE:
-                continue
+            with self._signal_lock:
+                result = self._signal.receive(raw_bytes, time.monotonic(), peer[0])
+                if result is None:
+                    for reason in ("Ignored local test sender", "Ignored different sender IP"):
+                        if self._signal.errors[reason] and reason not in self._reported:
+                            print(reason, flush=True)
+                            self._reported.add(reason)
+                    continue
+                kind, slot = result
+                alert = self._signal.alert
+                if kind == PACKET_ID_SESSION:
+                    self._parse_session(raw_bytes)
+                elif kind == PACKET_ID_LAP_DATA:
+                    self._parse_lap_data(raw_bytes, slot)
+                elif kind == PACKET_ID_CAR_TELEMETRY:
+                    self._parse_car_telemetry(raw_bytes, slot)
+                elif kind == PACKET_ID_CAR_STATUS:
+                    self._parse_car_status(raw_bytes, slot)
+                elif kind == PACKET_ID_CAR_DAMAGE:
+                    self._parse_car_damage(raw_bytes, slot)
 
-            try:
-                header = struct.unpack_from(HEADER_FMT, raw_bytes, 0)
-            except struct.error:
-                continue
-
-            # Header fields (by index):
-            # 0: packetFormat  1: gameYear  2: gameMajorVersion  3: gameMinorVersion
-            # 4: packetVersion 5: packetId  6: sessionUID  7: sessionTime
-            # 8: frameIdentifier  9: overallFrameIdentifier
-            # 10: playerCarIndex  11: secondaryPlayerCarIndex
-            packet_id        = header[5]
-            player_car_index = header[10]
-
-            # Route to the correct parser based on packet type.
-            # Each parser updates self.data under the lock.
-            if packet_id == PACKET_ID_SESSION:
-                self._parse_session(raw_bytes)
-            elif packet_id == PACKET_ID_LAP_DATA:
-                self._parse_lap_data(raw_bytes, player_car_index)
-            elif packet_id == PACKET_ID_CAR_TELEMETRY:
-                self._parse_car_telemetry(raw_bytes, player_car_index)
-            elif packet_id == PACKET_ID_CAR_STATUS:
-                self._parse_car_status(raw_bytes, player_car_index)
-            elif packet_id == PACKET_ID_CAR_DAMAGE:
-                self._parse_car_damage(raw_bytes, player_car_index)
-            # Other packet types (Motion, Events, etc.) are ignored for now.
+            if alert:
+                print("[ALERT]", alert, flush=True)
+                if self.on_alert:
+                    self.on_alert(alert)
 
     # -----------------------------------------------------------------------
     # Packet parsers — one per packet type
@@ -301,7 +304,7 @@ class UDPTelemetryListener:
           0 = green flag
           1 = full safety car  → "safety_car"
           2 = virtual SC (VSC) → "virtual_safety_car"
-          3 = formation lap SC → "safety_car" (same strategy as full SC)
+          3 = formation lap SC → "formation" (hold race strategy)
 
         udp_sender.py now writes safetyCarStatus at the correct offset so it
         works with this reader. The weather byte in udp_sender is always 0 (clear).
@@ -322,7 +325,9 @@ class UDPTelemetryListener:
                 sc_byte = struct.unpack_from("<B", data, sc_abs_offset)[0]
                 if sc_byte == 2:
                     track_status = "virtual_safety_car"
-                elif sc_byte in (1, 3):   # 1=full SC, 3=formation lap
+                elif sc_byte == 3:
+                    track_status = "formation"
+                elif sc_byte == 1:
                     track_status = "safety_car"
                 else:
                     track_status = "green"
@@ -386,7 +391,7 @@ class UDPTelemetryListener:
         # 10=lapDistance, 11=totalDistance, 12=safetyCarDelta,
         # 13=carPosition, 14=currentLapNum, ...
         last_lap_ms    = p[0]
-        delta_front_ms = p[6]    # gap to car ahead in milliseconds
+        delta_front_ms = p[6] + 60000 * p[7]
         car_position   = p[13]
         current_lap    = p[14]
         pit_status     = p[15] if len(p) > 15 else 0
@@ -412,7 +417,7 @@ class UDPTelemetryListener:
             last_ms = entry[0]
             cached = self._cars.get(idx, {})
             if pos == car_position + 1:
-                gap_behind = round(entry[6] / 1000.0, 1)
+                gap_behind = round((entry[6] + 60000 * entry[7]) / 1000.0, 1)
             if pos != car_position:
                 rivals.append({
                     "position": pos,
@@ -624,19 +629,12 @@ class UDPTelemetryListener:
         100% = destroyed). We convert to LIFE REMAINING to match our race_state
         convention (100% = new, 0% = gone).
         """
+        if len(data) != HEADER_SIZE + 22 * CAR_DAMAGE_SIZE or not 0 <= player_idx < 22:
+            return
         offset = HEADER_SIZE + player_idx * CAR_DAMAGE_SIZE
-        if offset + CAR_DAMAGE_SIZE > len(data):
-            return
-        try:
-            d = struct.unpack_from(CAR_DAMAGE_FMT, data, offset)
-        except struct.error:
-            return
-
-        # First 4 values are tyresWear[4]: FL, FR, RL, RR (all floats)
-        tyre_wear_fl = d[0]
-        tyre_wear_fr = d[1]
-        tyre_wear_rl = d[2]
-        tyre_wear_rr = d[3]
+        tyre_wear_rl, tyre_wear_rr, tyre_wear_fl, tyre_wear_fr = struct.unpack_from(
+            CAR_DAMAGE_FMT, data, offset
+        )
 
         # Average the 4 corners for a single representative wear number.
         # Convert from "wear accumulated" to "life remaining".

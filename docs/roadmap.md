@@ -18,12 +18,14 @@
 
 ---
 
-## Phase 2 — Live PS5 Telemetry ✅ Complete
+## Phase 2 — Live PS5 telemetry • hardware validation pending
+
+Before closing this milestone, [run the Mac checks](../START-HERE.md) and verify the sender IP, speed under braking, formation hold, lap changes, tyre readings and recovery after a signal interruption. Record the game settings and observed result without publishing personal network details.
 
 **Goal:** Replace the simulator with real telemetry from the F1 game on PS5.
 
 **Delivered:**
-- `src/telemetry/udp_listener.py` — fully implemented, parses Codemasters F1 24 binary UDP packets
+- `src/telemetry/udp_listener.py` — parses Codemasters F1 24 binary UDP packets
 - `src/telemetry/udp_sender.py` — race simulation sender for testing without a PS5
 - `src/telemetry/pit_state_machine.py` — FSM (RACING → PIT_ENTRY → PIT_STOP → PIT_EXIT → RACING)
 - `src/telemetry/telemetry_controller.py` — wrapper that applies pit overrides transparently
@@ -33,7 +35,7 @@
 - Pit FSM overlay only for the Python simulator (`emulates_pits = True`)
 - One pit-decision path: the planner (or an explicit driver `box`) — the 50% auto-pit path is gone
 - macOS TTS fixed — replaced pyttsx3 (thread-unsafe) with `say` subprocess
-- Two-thread architecture — proactive monitor (1s poll) + reactive main thread
+- Separate UDP listener, strategy monitor, radio worker and main input loop
 - Strategy tracker guards — no duplicate BOX calls, no triggers while pitting
 
 **PS5 Setup:**
@@ -45,7 +47,9 @@
 
 ---
 
-## Phase 3 — Full Event Detection ✅ Complete
+## Phase 3 — Event detection • tested with synthetic packets
+
+Player contact and relevant steward events now bypass GPT. Verify the terminal and Mac speech during a real session. A collision packet covers vehicle contact, and the game may omit wall hits or minor cuts.
 
 **Goal:** Expand event coverage without giving the event detector authority over the pit call.
 
@@ -56,7 +60,7 @@
 - ✅ **#4 — Gap alert cooldown** (v0.3.3) — 3-lap cooldown on gap alerts
 - ✅ **#5 — VSC + Real PS5 SC detection** (v0.3.4) — evaluate-then-choose, never auto-box
 - ✅ **#6 — Push mode** (v0.3.5) — rolling 3-lap gap_ahead buffer
-- ✅ **FastF1 historical replay** (v0.3.6)
+- **Historical analysis** moved from the live app to the optional FastF1 comparison tool.
 - ✅ **#7 — Fastest lap opportunity** (v0.4.3) — last stint, within 0.4s of session best (UDP grid min last-lap, or FastF1). No session best → silent. Simulator does not invent one.
 
 ---

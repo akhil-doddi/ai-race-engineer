@@ -8,6 +8,7 @@ GPT / TTS never block perception.
 from __future__ import annotations
 
 import argparse
+from check_ps5 import console_ip
 import logging
 import threading
 import time
@@ -19,7 +20,6 @@ from src.race_state.state_manager import build_race_state
 from src.runtime.engine import RaceEngine, monitor_loop
 from src.runtime.queues import Priority, RadioMessage, RadioQueue, RadioWorker
 from src.session.transcript import Transcript
-from src.telemetry.fastf1_replay import FastF1Replay, list_drivers
 from src.telemetry.simulator import TelemetrySimulator
 from src.telemetry.telemetry_controller import TelemetryController
 from src.telemetry.udp_listener import UDPTelemetryListener
@@ -53,38 +53,6 @@ def get_driver_input(mode: str, *, ptt: bool = False, speaking=None) -> str:
     return listen()
 
 
-def _setup_fastf1_replay(year=None, event=None, driver=None, speed=3.0) -> FastF1Replay | None:
-    print("\n📼 FastF1 Replay Mode")
-    try:
-        year = int(year if year is not None else input("Year (e.g. 2023): ").strip())
-    except ValueError:
-        print("Invalid year.")
-        return None
-    event = event or input("Race (e.g. 'Monza'): ").strip()
-    if not event:
-        return None
-    try:
-        drivers = list_drivers(year, event)
-    except Exception as exc:
-        print(f"❌ Could not load driver list: {exc}")
-        return None
-    print(f"\n{'No.':<4} {'Abbr':<6} {'Driver':<28} {'Team'}")
-    print("─" * 60)
-    for i, d in enumerate(drivers, 1):
-        print(f"{i:<4} {d['abbr']:<6} {d['full_name']:<28} {d['team']}")
-    abbr = (driver or input("\nDriver abbreviation (e.g. VER): ").strip()).upper()
-    if abbr not in [d["abbr"] for d in drivers]:
-        print(f"'{abbr}' not found.")
-        return None
-    replay = FastF1Replay()
-    try:
-        replay.load_session(year=year, event=event, driver_abbr=abbr, lap_interval=float(speed))
-    except Exception as exc:
-        print(f"❌ Failed to load session: {exc}")
-        return None
-    return replay
-
-
 def _command_prompt(command: Command, engine: RaceEngine) -> str:
     d = engine.latest_decision
     if command == Command.BOX:
@@ -115,39 +83,55 @@ def _command_prompt(command: Command, engine: RaceEngine) -> str:
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description="AI Race Engineer")
-    parser.add_argument("--source", choices=["s", "u", "f"], help="s=simulator u=udp f=fastf1")
+    parser.add_argument("--source", choices=["s", "u"], help="s=simulator u=udp")
     parser.add_argument("--mode", choices=["t", "v"], help="t=text v=voice")
-    parser.add_argument("--year", type=int)
-    parser.add_argument("--event", type=str)
-    parser.add_argument("--driver", type=str)
-    parser.add_argument("--speed", type=float, default=3.0, help="FastF1 seconds per lap")
     parser.add_argument("--no-voice", action="store_true")
     parser.add_argument("--ptt", action="store_true", help="Push-to-talk: Enter, then speak")
     parser.add_argument("--transcript", type=str, default=None)
-    parser.add_argument("--headless", action="store_true", help="No driver input loop (replay/demo)")
+    parser.add_argument("--headless", action="store_true", help="No driver input loop")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--ps5-ip", type=console_ip, help="Only receive from this PS5 IPv4 address")
+    group.add_argument("--test-udp", action="store_true", help="Local UDP simulator only")
     args = parser.parse_args(argv)
+    if args.ps5_ip or args.test_udp:
+        if args.source and args.source != "u":
+            parser.error("--ps5-ip and --test-udp require UDP mode")
+        args.source = "u"
 
     print("🏎️  AI Race Engineer")
     print("─" * 42)
 
     raw_telem = args.source or input(
-        "Telemetry source — 's' simulator, 'u' UDP (PS5), 'f' FastF1 replay: "
+        "Telemetry source — 's' simulator, 'u' UDP (PS5): "
     ).strip().lower()
 
+    if raw_telem not in ("s", "u"):
+        parser.error("Choose u for console, s for simulator")
     if raw_telem == "u":
-        raw_source = UDPTelemetryListener()
-        print("📡 UDP mode — live F1 24 packets. Tyre state is source of truth.")
-    elif raw_telem == "f":
-        raw_source = _setup_fastf1_replay(args.year, args.event, args.driver, args.speed)
-        if raw_source is None:
-            print("FastF1 setup failed — falling back to simulator.")
-            raw_source = TelemetrySimulator()
+        expected = "127.0.0.1" if args.test_udp else args.ps5_ip
+        raw_source = UDPTelemetryListener(expected=expected, allow_local=args.test_udp)
+        if args.test_udp:
+            print("LOCAL UDP SIMULATOR ONLY")
+        else:
+            print("Console UDP | local simulator blocked | source:", expected or "any network sender")
     else:
         raw_source = TelemetrySimulator()
         print("📡 Simulator mode — pit overlay enabled (source cannot pit itself).")
 
+    radio = RadioQueue()
+    if raw_telem == "u" and not args.no_voice:
+        def queue_alert(text):
+            radio.put(RadioMessage(priority=Priority.CRITICAL, created_at=time.time(),
+                                   trigger="INCIDENT", direct_text=text))
+        raw_source.on_alert = queue_alert
+
     controller = TelemetryController(raw_source)
-    controller.start()
+    try:
+        controller.start()
+    except OSError as exc:
+        if raw_telem != "u":
+            raise
+        raise SystemExit(f"UDP listener failed: {exc}. Close other telemetry listeners and retry.") from exc
 
     mode = "voice" if (args.mode or "t") == "v" else "text"
     if not args.mode and not args.headless:
@@ -157,7 +141,6 @@ def main(argv=None) -> None:
         mode = "text"
 
     transcript = Transcript(args.transcript)
-    radio = RadioQueue()
     engine = RaceEngine(controller, radio, transcript)
     stop_event = threading.Event()
     history: list = []
@@ -203,7 +186,7 @@ def main(argv=None) -> None:
     monitor.start()
 
     ptt_note = " | PTT: Enter then speak" if args.ptt else ""
-    print(f"{'🎙️  Voice' if mode == 'voice' else '⌨️  Text'} mode. Engineer is live.{ptt_note}\n")
+    print(f"{'🎙️  Voice' if mode == 'voice' else '⌨️  Text'} mode.{ptt_note}\n")
     print("Commands: box | stay out | push | save tyres | fuel save | harvest | deploy | status | quit\n")
 
     if args.headless:
@@ -232,6 +215,14 @@ def main(argv=None) -> None:
             if mode == "voice":
                 print(f"🎙️  Driver: {driver_input}")
 
+            if raw_telem == "u":
+                snap = raw_source.get_snapshot()
+                if snap.get("track_status") == "formation" and not snap.get("udp_missing"):
+                    print("Formation lap. Race strategy will start after formation.")
+                    continue
+                if engine.latest_state is None or snap.get("udp_missing") or not snap.get("lap"):
+                    print("Waiting for fresh race telemetry. Run check_ps5.py separately to diagnose.")
+                    continue
             intent = parse_intent(driver_input)
             transcript.record("driver", text=driver_input, kind=intent.kind.value,
                               command=intent.command.value if intent.command else None)

@@ -2,10 +2,14 @@
 
 Real-time AI race engineer for F1 24. Not a chatbot. The planner decides; GPT phrases.
 
+## Live validation
+
+Read [START-HERE.md](../START-HERE.md). PS5 hardware and Mac speech remain unverified. FastF1 belongs only to the optional comparison harness. Keep the local UDP sender behind `--test-udp`. Player incident packets use the direct local alert path in `check_ps5.py` and `udp_listener.py`, independent of the strategy tick.
+
 ## Architecture
 
 ```
-F1 24 UDP / FastF1 / Simulator
+F1 24 UDP / explicit simulator
         ↓
 Telemetry ingestion (start/stop/get_snapshot)
         ↓

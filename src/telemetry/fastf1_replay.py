@@ -35,9 +35,8 @@ tracker.reset_pit() and reset auto_pit_state without running the pit
 simulation animation (the real pit already happened in the data).
 
 HOW TO USE:
-  python3 -m src.main   →  choose 'f' for FastF1 replay
-  Prompts:  year (2018–2024), event name (e.g. Monza), driver from list
-  Speed:    default 3s per lap (~2.5 min for a 50-lap race, fast enough to test)
+  python3 -m pip install -r requirements-replay.txt
+  python3 -m src.harness.compare --year 2023 --event Monza --driver VER
 
 CACHING:
 FastF1 caches session data locally after the first download. Subsequent loads
@@ -53,6 +52,7 @@ import fastf1
 import pandas as pd
 
 from config.settings import BASE_LAP_TIME
+from src.telemetry.track_status import parse_track_status
 from src.models.constants import COMPOUND_MAX_LAPS as _COMPOUND_MAX_TITLE, STARTING_FUEL_KG
 
 # ---------------------------------------------------------------------------
@@ -80,25 +80,6 @@ COMPOUND_DISPLAY = {
 # Expected maximum stint length per compound (for tyre life % estimation).
 # Title-case constants are mapped to FastF1's uppercase compound names.
 COMPOUND_MAX_LAPS = {k.upper(): v for k, v in _COMPOUND_MAX_TITLE.items()}
-
-# FastF1 TrackStatus is often concatenated ("14", "26", "67").
-# A full-string lookup misses SC/VSC. Inspect each character with priority.
-TRACK_STATUS_PRIORITY = (
-    ("4", "safety_car"),
-    ("5", "safety_car"),
-    ("6", "virtual_safety_car"),
-    ("7", "virtual_safety_car"),
-    ("2", "yellow"),
-    ("1", "green"),
-)
-
-
-def parse_track_status(raw) -> str:
-    codes = set(str(raw or "1").strip())
-    for token, label in TRACK_STATUS_PRIORITY:
-        if token in codes:
-            return label
-    return "green"
 
 # Estimated race-start fuel load lives in src.models.constants.STARTING_FUEL_KG.
 

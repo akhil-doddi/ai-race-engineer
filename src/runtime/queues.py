@@ -11,6 +11,7 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
 from dataclasses import dataclass, field
 from enum import IntEnum
 
@@ -33,6 +34,7 @@ class RadioMessage:
     created_lap: int = field(compare=False, default=0)
     ttl_laps: int = field(compare=False, default=2)
     droppable: bool = field(compare=False, default=True)
+    direct_text: str = field(compare=False, default="")
     comm_mode: str = field(compare=False, default="")
 
 
@@ -90,13 +92,24 @@ class RadioWorker(threading.Thread):
         self.radio = radio
         self._speak = speak_fn
         self._ask = ask_fn
-        self._stop = stop_event
+        self._stop_event = stop_event
         self._context = get_context  # callable → (race_state, history_list, history_lock)
 
     def run(self) -> None:
-        while not self._stop.is_set():
+        while not self._stop_event.is_set():
             msg = self.radio.get(timeout=0.4)
             if msg is None:
+                continue
+            if msg.direct_text:
+                # The listener already printed it. Skip late speech and never call GPT.
+                if time.time() - msg.created_at <= 4:
+                    self.radio.speaking.set()
+                    try:
+                        self._speak(msg.direct_text)
+                    except Exception:
+                        log.exception("Incident speech failed")
+                    finally:
+                        self.radio.speaking.clear()
                 continue
             state, history, hist_lock = self._context()
             if state is None:

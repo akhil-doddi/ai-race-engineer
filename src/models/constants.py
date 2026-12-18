@@ -194,3 +194,6 @@ PACKET_ID_SESSION_HISTORY = 11
 # float. The old `<...bHHfBfffB>` 51-byte layout shifted every ERS field
 # on live PS5 packets.
 UDP_CAR_STATUS_FMT = "<BBBBBfffHHBBHBBBbfffBfffB"
+
+# F1 24 packet 10: 22 rows after the 29-byte header. Wheel order RL, RR, FL, FR.
+UDP_CAR_DAMAGE_FMT = "<4f26x"  # skip the 26 non-wear fields

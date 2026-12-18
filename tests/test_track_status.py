@@ -6,7 +6,7 @@ import struct
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from src.telemetry.fastf1_replay import parse_track_status
+from src.telemetry.track_status import parse_track_status
 from src.telemetry.udp_listener import UDPTelemetryListener, HEADER_FMT, HEADER_SIZE, SESSION_SC_OFFSET
 
 

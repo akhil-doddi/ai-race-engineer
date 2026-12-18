@@ -1,12 +1,24 @@
-# System Architecture
+# System architecture
 
-This document describes the architecture as of v0.4.3. The live pipeline is:
+## Current data paths
 
-Telemetry → RaceState → Perception → Planner → StrategyDecision → RadioQueue → GPT copy → TTS
+```
+PS5 → UDP receiver → Signal → packet parsers → snapshot → controller
+                         └→ Incidents → terminal + priority speech
+controller → RaceEngine (1 Hz) → planner → tracker → queued radio
+driver input → intent router → queued radio
+radio worker → local alert or GPT strategy phrasing → speech
+```
 
-Live UDP and FastF1 never overlay fabricated tyre state. The planner decides; GPT phrases. See `docs/ai_context.md` for the working map.
+The listener checks sender, format, player and packet length. Strategy requires fresh session, lap, telemetry, status and damage packets for one sender, session and player. A stream older than five seconds pauses new decisions. Formation status 3 or lap zero also holds strategy. Restart between races to clear strategy memory.
 
-The diagrams below still describe the v0.3 thread model and UDP packet path, which remain accurate for ingestion. These v0.3 behaviours were removed and must not be read as current:
+Packet 3 is optional. After a recent matching stream, COLL and PENA events can trigger alerts. Packet 2 supplies the corner-cutting counter. Similar reports within 1.5 seconds can merge. Console output bypasses the model. Queued incident speech expires after four seconds and cannot interrupt ongoing speech or model work.
+
+Only the in-process simulator emulates pits. UDP simulation requires `--test-udp`. FastF1 is isolated in the optional comparison harness. See [setup and validation](../START-HERE.md).
+
+## Archived v0.3 diagrams
+
+The material below documents earlier designs. Its source selection, pit overrides, event handling and thread model are historical.
 
 - 50% auto-pit path
 - live post-pit tyre overlay

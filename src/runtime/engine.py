@@ -58,6 +58,7 @@ class RaceEngine:
         self.latest_state = None
         self.latest_decision: StrategyDecision | None = None
         self.latest_event = None
+        self._missing_udp = None
         self._race_finished = False
         self._last_spoken_lap = -1
         self._last_observed_pit_lap = -1
@@ -70,6 +71,22 @@ class RaceEngine:
 
     def tick(self) -> None:
         raw = self.controller.get_snapshot()
+        if "udp_missing" in raw:
+            missing = raw["udp_missing"]
+            if not missing and raw.get("track_status") == "formation":
+                missing = ["formation lap — waiting for race start"]
+            elif not missing and not raw.get("lap"):
+                missing = ["waiting for lap 1"]
+            if missing != self._missing_udp:
+                self._missing_udp = missing
+                if missing:
+                    print("Waiting for F1 24 UDP: " + ", ".join(missing), flush=True)
+                else:
+                    print(f"Receiving F1 24 UDP from {raw.get('udp_sender')} | Lap {raw['lap']} | P{raw['position']}", flush=True)
+            if missing:
+                with self._lock:
+                    self.latest_state = self.latest_decision = self.latest_event = None
+                return
         state = build_race_state(raw)
         event_dict = get_event(state)
         deg = self.deg.observe(state)

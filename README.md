@@ -1,5 +1,7 @@
 # AI Race Engineer
 
+**PS5 hardware validation pending.** Start with the [Mac connection and incident checks](START-HERE.md). The receiver shows the sender IP, lap and speed so you can compare them with the game before enabling radio.
+
 A real-time AI-powered Formula 1 race engineer — built to monitor live PS5 telemetry, reason about race strategy, and communicate decisions by voice the way a real pit wall engineer would.
 
 ---
@@ -28,38 +30,40 @@ The system connects directly to the Codemasters F1 24 UDP telemetry broadcast fr
 - **Race memory** — this session's pits and stint lengths go on the radio. No other weekends.
 - **Non-blocking radio** — telemetry loop never waits on GPT or TTS. Priority queue drops stale chatter. Mic stays closed while the engineer is speaking (`--ptt` for push-to-talk).
 - **Session transcript** — JSONL of decisions, pits, and driver radio.
-- **FastF1 harness** — replay a historical (or fixture) race through the same planner and compare AI calls to observed stops.
+- **Optional FastF1 comparison tool** — replay a historical (or fixture) race through the same planner and compare AI calls to observed stops.
 
 ---
 
 ## System Architecture
 
-The system is split into two independent processes connected by a UDP socket, and two threads within the main process. Understanding these boundaries is the key to understanding the design.
+In console mode the PS5 sends UDP packets to a listener thread. The main thread accepts driver input while the strategy and radio workers run independently. The built-in simulator runs locally.
 
 ```
-PROCESS 1: Telemetry Source
+TELEMETRY SOURCES
 ────────────────────────────
 PS5 (Codemasters F1 24)              ← live race
        OR
 src/telemetry/udp_sender.py          ← simulated race (no PS5 required)
        OR
-FastF1Replay                         ← historical race, lap by lap
+TelemetrySimulator                   ← explicit simulator mode
 
-PROCESS 2: AI Race Engineer
+AI RACE ENGINEER
 ────────────────────────────
-THREAD 1  RaceEngine tick (1 Hz)
+UDP       Listener → incident text immediately + priority voice queue
+          Listener → fresh snapshot for strategy
+
+STRATEGY  RaceEngine tick (1 Hz)
           snapshot → RaceState → perception → planner → decision
           → StrategyTracker trigger → RadioQueue
           (never calls GPT or TTS)
 
-THREAD 2  RadioWorker
-          dequeues → GPT phrases the decision → TTS
+RADIO     RadioWorker → local incident phrase or GPT strategy copy → TTS
 ```
 
 Data flow within the engineer process:
 
 ```
-F1 24 UDP / FastF1 / Simulator
+F1 24 UDP / Simulator
         ↓
 TelemetryController          emulates_pits=True only for the Python simulator
         ↓
@@ -82,6 +86,8 @@ Run:
 python3 -m src.main                  # interactive
 python3 -m src.main --source s --headless --no-voice
 python3 -m src.main --source u --mode v --ptt
+# Optional historical comparison only, separate from src.main
+python3 -m pip install -r requirements-replay.txt
 python3 -m src.harness.compare --year 2023 --event Monza --driver VER
 ```
 
@@ -226,8 +232,7 @@ Engineer: "Car behind is 1.8 seconds, not a threat yet. If we keep this
 python3 -m src.telemetry.udp_sender
 
 # Terminal 2 — start the AI engineer
-python3 -m src.main
-# → choose 'u' (UDP) then 't' (text mode)
+python3 -m src.main --test-udp --mode t
 ```
 
 ---
@@ -238,19 +243,19 @@ python3 -m src.main
 
 - Python 3.11+
 - macOS (for `say` TTS — Linux/Windows fall back to pyttsx3)
-- OpenAI API key
+- An OpenAI API key enables GPT phrasing. The standalone checker, incident demo and offline tests need no key.
 
 ### Installation
 
 ```bash
 git clone https://github.com/akhil-doddi/ai-race-engineer.git
 cd ai-race-engineer
-pip install -r requirements.txt
+python3 -m pip install -r requirements.txt
 ```
 
 ### Configuration
 
-Create a `.env` file in the project root:
+For GPT phrasing only, create a local `.env` file at the project root. Keep it out of Git. The full app can call the API even with `--no-voice`.
 
 ```
 OPENAI_API_KEY=your-key-here
@@ -259,6 +264,11 @@ OPENAI_API_KEY=your-key-here
 Voice and rate can be adjusted in `config/settings.py`.
 
 ### PS5 Setup
+
+The main app has no historical replay option or FastF1 import. Standard installation excludes FastF1. Existing cached races can stay on disk. Use the separate comparison tool for historical analysis.
+
+**Live console verification is pending.** Run `python3 check_ps5.py` from this directory while on track, with the simulator and main engineer closed. This 20-second receiver check needs only Python 3.10+ and uses no paid services. Select UDP format 2024. Use the receiving computer's local IPv4 address as the destination. The main engineer waits for five fresh packet types before strategy processing and pauses new decisions if any are over five seconds old.
+
 
 1. F1 Game → Settings → Telemetry Settings → **UDP Telemetry: ON**
 2. Set **Broadcast IP** to your PC's local IP address (e.g. `192.168.1.50`)
@@ -274,7 +284,7 @@ python3 -m src.main
 # → select 'v' for voice input or 't' for text input
 ```
 
-Start your race on the PS5. The engineer will brief you on lap 2.
+Start your race on the PS5. Look for the sender IP, lap and position. Use --ps5-ip with the console IP to filter other computers. Local simulator packets are blocked unless --test-udp is selected.
 
 ### Run in Simulator Mode (No PS5)
 
@@ -285,8 +295,7 @@ python3 -m src.telemetry.udp_sender
 
 **Terminal 2:**
 ```bash
-python3 -m src.main
-# → select 'u' then 't'
+python3 -m src.main --test-udp --mode t
 ```
 
 ### Run Tests
@@ -323,6 +332,10 @@ ai-race-engineer/
 
 ---
 
+## Incident alerts
+
+Run `python3 demo_alerts.py` for an offline Mac speech check or add `--silent` for text. The UDP listener prints contact and relevant steward decisions for the player as events arrive. Increases in the corner-cutting count provide a second signal. Fixed phrases bypass GPT and the one-second strategy tick. Speech waits for an active call to finish and expires after four seconds. Unreported cuts and wall impacts can go undetected.
+
 ## Proactive Triggers
 
 The strategy engine speaks without being asked when any of these conditions are met:
@@ -341,13 +354,13 @@ The strategy engine speaks without being asked when any of these conditions are 
 
 ---
 
-## Status
+## Development milestones (live PS5 validation pending)
 
 | Phase | Status | Goal |
 |---|---|---|
 | 1 | ✅ Complete | Simulated telemetry, GPT engineer, voice I/O |
-| 2 | ✅ Complete | Live UDP, truthful tyres, pit FSM for simulator only |
-| 3 | ✅ Complete | VSC, DRS, position, fuel save, push, FastF1 replay, fastest lap |
+| 2 | Hardware check pending | F1 24 UDP source filtering, freshness, formation hold, tyre wear and gaps |
+| 3 | Tested offline | Collision and track limits alerts, VSC, DRS, position, pace and fastest lap. Optional replay runs separately. |
 | 4 | ✅ Complete | Adaptive radio: COMMAND / ALERT / ANALYTICAL |
 | 5 | ✅ Complete | In-session race memory (pits, stints, position) |
 | 6 | ✅ Practical | Push-to-talk `--ptt`; mic muted during TTS. No cloud TTS |
@@ -361,7 +374,7 @@ Full phase detail in [`docs/roadmap.md`](docs/roadmap.md).
 
 ## Architecture Decisions
 
-Key design choices are documented with full reasoning in [`docs/decisions.md`](docs/decisions.md). This covers: event-driven triggering, the hybrid rule + AI model, the abstraction layer approach, why pyttsx3 was replaced, how the FSM was chosen over a boolean flag, and more (ADR-001 through ADR-012).
+Key design choices are documented with full reasoning in [`docs/decisions.md`](docs/decisions.md). This covers: event-driven triggering, the hybrid rule + AI model, the abstraction layer approach, why pyttsx3 was replaced, how the FSM was chosen over a boolean flag, and more (ADR-001 through ADR-026).
 
 ---
 
